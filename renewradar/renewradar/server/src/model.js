@@ -1,0 +1,10 @@
+import mongoose from 'mongoose';
+
+const schema = new mongoose.Schema({
+  name: { type: String, required: [true, 'Name is required'], trim: true, maxlength: [60, 'Name is too long'] },
+  amount: { type: Number, required: [true, 'Amount is required'], min: [0.01, 'Amount must be above 0'] },
+  cycle: { type: String, enum: { values: ['monthly', 'yearly'], message: 'Cycle must be monthly or yearly' }, default: 'monthly' },
+  nextRenewal: { type: Date, required: [true, 'Renewal date is required'] },
+}, { timestamps: true });
+
+export default mongoose.model('Subscription', schema);
