@@ -27,7 +27,6 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_APP_PASSWORD: ${SMTP_APP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
-      REMINDER_TIMEZONE: ${REMINDER_TIMEZONE:-Asia/Kolkata}
     depends_on:
       mongo:
         condition: service_healthy

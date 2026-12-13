@@ -32,7 +32,7 @@ function createToken(user) {
 }
 
 function toPublicUser(user) {
-  return { id: user.id, name: user.name, email: user.email, reminderTime: user.reminderTime ?? '09:00' };
+  return { id: user.id, name: user.name, email: user.email };
 }
 
 export async function registerUser({ name, email, password }) {
@@ -57,15 +57,6 @@ export async function loginUser({ email, password }) {
 }
 
 export async function getPublicUser(userId) {
-  const user = await User.findById(userId).select('name email reminderTime');
-  return user ? toPublicUser(user) : null;
-}
-
-export async function updateUserReminderTime(userId, reminderTime) {
-  const user = await User.findByIdAndUpdate(
-    userId,
-    { reminderTime },
-    { new: true, runValidators: true },
-  ).select('name email reminderTime');
+  const user = await User.findById(userId).select('name email');
   return user ? toPublicUser(user) : null;
 }

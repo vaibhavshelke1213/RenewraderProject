@@ -3,8 +3,8 @@ import { api } from '../api.js';
 import { calculateMonthlyTotal, sortSubscriptions } from '../utils/subscriptionUtils.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
-function subscriptionPayload({ name, amount, cycle, nextRenewal }) {
-  return { name, amount: Number(amount), cycle, nextRenewal };
+function subscriptionPayload({ name, amount, cycle, nextRenewal, reminderAt }) {
+  return { name, amount: Number(amount), cycle, nextRenewal, reminderAt };
 }
 
 export function useSubscriptions() {

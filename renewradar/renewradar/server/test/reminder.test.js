@@ -7,12 +7,8 @@ import { SMTPServer } from 'smtp-server';
 import Subscription from '../src/model.js';
 import User from '../src/models/User.js';
 import { createRenewalReminderSender, createSmtpTransport } from '../src/services/emailService.js';
-import {
-  addCalendarDays,
-  dateInTimezone,
-  hasReminderTimePassed,
-  sendDueRenewalReminders,
-} from '../src/services/reminderService.js';
+import { sendDueRenewalReminders } from '../src/services/reminderService.js';
+import { backfillSubscriptionReminders } from '../src/services/subscriptionReminderMigration.js';
 
 let database;
 let smtpServer;
@@ -62,110 +58,114 @@ after(async () => {
   await database.stop();
 });
 
-test('calculates the two-day reminder date and honors the configured local send time', () => {
-  const beforeNine = new Date('2027-01-13T03:29:00.000Z');
-  const atNine = new Date('2027-01-13T03:30:00.000Z');
-  const atNineFifteen = new Date('2027-01-13T03:45:00.000Z');
+test('backfills legacy subscriptions without resending past or previously sent reminders', async () => {
+  const futureId = new mongoose.Types.ObjectId();
+  const pastId = new mongoose.Types.ObjectId();
+  const previouslySentId = new mongoose.Types.ObjectId();
+  await Subscription.collection.insertMany([
+    {
+      _id: futureId,
+      name: 'Future',
+      amount: 10,
+      cycle: 'monthly',
+      nextRenewal: new Date('2027-01-15T00:00:00.000Z'),
+    },
+    {
+      _id: pastId,
+      name: 'Past',
+      amount: 10,
+      cycle: 'monthly',
+      nextRenewal: new Date('2027-01-10T00:00:00.000Z'),
+    },
+    {
+      _id: previouslySentId,
+      name: 'Previously sent',
+      amount: 10,
+      cycle: 'monthly',
+      nextRenewal: new Date('2027-01-15T00:00:00.000Z'),
+      reminderSentFor: '2027-01-15',
+    },
+  ]);
+  const logger = { info() {} };
+  const now = new Date('2027-01-12T00:00:00.000Z');
 
-  assert.equal(dateInTimezone(beforeNine, 'Asia/Kolkata'), '2027-01-13');
-  assert.equal(addCalendarDays('2027-01-13', 2), '2027-01-15');
-  assert.equal(hasReminderTimePassed(beforeNine, 'Asia/Kolkata'), false);
-  assert.equal(hasReminderTimePassed(atNine, 'Asia/Kolkata'), true);
-  assert.equal(hasReminderTimePassed(atNine, 'Asia/Kolkata', '09:15'), false);
-  assert.equal(hasReminderTimePassed(atNineFifteen, 'Asia/Kolkata', '09:15'), true);
+  assert.equal(await backfillSubscriptionReminders({ now, logger }), 3);
+  assert.equal(await backfillSubscriptionReminders({ now, logger }), 0);
+
+  const future = await Subscription.findById(futureId).select('+reminderSentFor');
+  assert.equal(future.reminderAt.toISOString(), '2027-01-13T03:30:00.000Z');
+  assert.equal(future.reminderSentFor, undefined);
+  const past = await Subscription.findById(pastId).select('+reminderSentFor');
+  assert.equal(past.reminderAt.toISOString(), '2027-01-08T03:30:00.000Z');
+  assert.equal(past.reminderSentFor.toISOString(), past.reminderAt.toISOString());
+  const previouslySent = await Subscription.findById(previouslySentId).select('+reminderSentFor');
+  assert.equal(previouslySent.reminderSentFor.toISOString(), previouslySent.reminderAt.toISOString());
 });
 
-test('emails each matching renewal through SMTP once and ignores other dates', async () => {
+test('sends each subscription at its own absolute reminder date and time', async () => {
   const user = await User.create({
     name: 'Asha',
     email: 'asha@example.test',
     passwordHash: 'test-hash',
   });
-  const laterUser = await User.create({
-    name: 'Later Reminder',
-    email: 'later@example.test',
-    passwordHash: 'test-hash',
-    reminderTime: '09:15',
-  });
-  const dueSubscription = await Subscription.create({
+  const firstReminderAt = new Date('2027-01-13T03:30:00.000Z');
+  const secondReminderAt = new Date('2027-01-13T04:45:00.000Z');
+  const firstSubscription = await Subscription.create({
     ownerId: user.id,
     name: 'Streaming Plus',
     amount: 499,
     cycle: 'monthly',
     nextRenewal: new Date('2027-01-15T00:00:00.000Z'),
+    reminderAt: firstReminderAt,
   });
-  const secondDueSubscription = await Subscription.create({
+  const secondSubscription = await Subscription.create({
     ownerId: user.id,
     name: 'Cloud Storage',
     amount: 149,
     cycle: 'monthly',
     nextRenewal: new Date('2027-01-15T00:00:00.000Z'),
-  });
-  await Subscription.create({
-    ownerId: user.id,
-    name: 'Due Tomorrow',
-    amount: 99,
-    cycle: 'monthly',
-    nextRenewal: new Date('2027-01-14T00:00:00.000Z'),
-  });
-  await Subscription.create({
-    ownerId: user.id,
-    name: 'Due Later',
-    amount: 199,
-    cycle: 'yearly',
-    nextRenewal: new Date('2027-01-16T00:00:00.000Z'),
-  });
-  await Subscription.create({
-    ownerId: laterUser.id,
-    name: 'Later Email',
-    amount: 79,
-    cycle: 'monthly',
-    nextRenewal: new Date('2027-01-15T00:00:00.000Z'),
+    reminderAt: secondReminderAt,
   });
 
-  const result = await sendDueRenewalReminders({
-    now: new Date('2027-01-13T03:30:00.000Z'),
+  const firstRun = await sendDueRenewalReminders({
+    now: firstReminderAt,
     timeZone: 'Asia/Kolkata',
     sendEmail,
     logger: { info() {}, warn() {}, error() {} },
   });
 
-  assert.deepEqual(result, { renewalDate: '2027-01-15', sent: 2, failed: 0, skipped: 0 });
-  assert.equal(receivedMessages.length, 2);
-  assert.ok(receivedMessages.every((message) => /To: asha@example\.test/i.test(message)));
-  assert.ok(
-    receivedMessages.some((message) =>
-      /Subject: Renewal reminder: Streaming Plus renews in 2 days/i.test(message),
-    ),
-  );
-  assert.ok(
-    receivedMessages.some((message) =>
-      /Subject: Renewal reminder: Cloud Storage renews in 2 days/i.test(message),
-    ),
-  );
-  assert.ok(receivedMessages.every((message) => /2027-01-15/.test(message)));
+  assert.deepEqual(firstRun, { sent: 1, failed: 0, skipped: 0 });
+  assert.equal(receivedMessages.length, 1);
+  assert.match(receivedMessages[0], /To: asha@example\.test/i);
+  assert.match(receivedMessages[0], /Subject: Renewal reminder: Streaming Plus renews on 2027-01-15/i);
+  assert.match(receivedMessages[0], /scheduled for 13 Jan 2027, 9:00 am/i);
   assert.equal(
-    receivedMessages.some((message) => /later@example\.test/i.test(message)),
-    false,
+    (await Subscription.findById(firstSubscription.id).select('+reminderSentFor')).reminderSentFor.getTime(),
+    firstReminderAt.getTime(),
   );
   assert.equal(
-    (await Subscription.findById(dueSubscription.id).select('+reminderSentFor')).reminderSentFor,
-    '2027-01-15',
-  );
-  assert.equal(
-    (await Subscription.findById(secondDueSubscription.id).select('+reminderSentFor')).reminderSentFor,
-    '2027-01-15',
+    (await Subscription.findById(secondSubscription.id).select('+reminderSentFor')).reminderSentFor,
+    undefined,
   );
 
   const secondRun = await sendDueRenewalReminders({
-    now: new Date('2027-01-13T03:45:00.000Z'),
+    now: secondReminderAt,
     timeZone: 'Asia/Kolkata',
     sendEmail,
     logger: { info() {}, warn() {}, error() {} },
   });
-  assert.equal(secondRun.sent, 1);
-  assert.equal(receivedMessages.length, 3);
-  assert.ok(receivedMessages.some((message) => /To: later@example\.test/i.test(message)));
+  assert.deepEqual(secondRun, { sent: 1, failed: 0, skipped: 0 });
+  assert.equal(receivedMessages.length, 2);
+  assert.match(receivedMessages[1], /Subject: Renewal reminder: Cloud Storage renews on 2027-01-15/i);
+
+  const duplicateRun = await sendDueRenewalReminders({
+    now: new Date('2027-01-13T05:00:00.000Z'),
+    timeZone: 'Asia/Kolkata',
+    sendEmail,
+    logger: { info() {}, warn() {}, error() {} },
+  });
+  assert.deepEqual(duplicateRun, { sent: 0, failed: 0, skipped: 0 });
+  assert.equal(receivedMessages.length, 2);
 });
 
 test('leaves failed deliveries eligible for a later retry', async () => {
@@ -174,16 +174,18 @@ test('leaves failed deliveries eligible for a later retry', async () => {
     email: 'retry@example.test',
     passwordHash: 'test-hash',
   });
+  const reminderAt = new Date('2027-01-13T03:30:00.000Z');
   const subscription = await Subscription.create({
     ownerId: user.id,
     name: 'Retry Plan',
     amount: 50,
     cycle: 'monthly',
     nextRenewal: new Date('2027-01-15T00:00:00.000Z'),
+    reminderAt,
   });
   const log = { info() {}, warn() {}, error() {} };
   const failed = await sendDueRenewalReminders({
-    now: new Date('2027-01-13T04:30:00.000Z'),
+    now: reminderAt,
     timeZone: 'Asia/Kolkata',
     sendEmail: async () => {
       throw new Error('SMTP unavailable');
@@ -198,14 +200,14 @@ test('leaves failed deliveries eligible for a later retry', async () => {
   );
 
   const retried = await sendDueRenewalReminders({
-    now: new Date('2027-01-13T04:45:00.000Z'),
+    now: new Date(reminderAt.getTime() + 15 * 60 * 1000),
     timeZone: 'Asia/Kolkata',
     sendEmail,
     logger: log,
   });
   assert.equal(retried.sent, 1);
   assert.equal(
-    (await Subscription.findById(subscription.id).select('+reminderSentFor')).reminderSentFor,
-    '2027-01-15',
+    (await Subscription.findById(subscription.id).select('+reminderSentFor')).reminderSentFor.getTime(),
+    reminderAt.getTime(),
   );
 });

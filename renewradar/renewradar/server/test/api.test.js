@@ -82,6 +82,7 @@ test('creates a valid subscription and applies the monthly cycle default', async
   assert.equal(created.amount, sample.amount);
   assert.equal(created.cycle, 'monthly');
   assert.equal(created.nextRenewal, '2027-01-15T00:00:00.000Z');
+  assert.equal(created.reminderAt, '2027-01-13T03:30:00.000Z');
 });
 
 test('rejects missing required fields, blank names, and invalid amounts', async () => {
@@ -112,6 +113,19 @@ test('rejects unsupported cycles and invalid or non-date-only renewal dates', as
     .expect(400);
 });
 
+test('accepts custom reminder date-times and rejects invalid timestamps', async () => {
+  const custom = await apiRequest('post', url)
+    .send({ ...sample, reminderAt: '2027-01-12T04:45:00.000Z' })
+    .expect(201);
+  assert.equal(custom.body.reminderAt, '2027-01-12T04:45:00.000Z');
+
+  for (const reminderAt of ['2027-01-12', '2027-02-30T04:45:00.000Z', '2027-01-12T04:47:00.000Z']) {
+    await apiRequest('post', url)
+      .send({ ...sample, reminderAt })
+      .expect(400);
+  }
+});
+
 test('rejects amounts above the documented maximum', async () => {
   await createSubscription({ amount: MAX_SUBSCRIPTION_AMOUNT });
   await apiRequest('post', url)
@@ -120,7 +134,16 @@ test('rejects amounts above the documented maximum', async () => {
 });
 
 test('rejects unexpected and protected fields on create', async () => {
-  for (const field of ['_id', 'createdAt', 'updatedAt', 'ownerId', 'userId', '$set', 'unexpected']) {
+  for (const field of [
+    '_id',
+    'createdAt',
+    'updatedAt',
+    'ownerId',
+    'userId',
+    'reminderSentFor',
+    '$set',
+    'unexpected',
+  ]) {
     await apiRequest('post', url)
       .send({ ...sample, [field]: 'attacker-value' })
       .expect(400);
@@ -153,7 +176,6 @@ test('registers a user without returning a password hash', async () => {
     .expect(201);
   assert.equal(body.user.name, 'New User');
   assert.equal(body.user.email, 'new@example.com');
-  assert.equal(body.user.reminderTime, '09:00');
   assert.equal(typeof body.token, 'string');
   assert.equal(Object.hasOwn(body.user, 'passwordHash'), false);
 
@@ -192,25 +214,10 @@ test('logs in, returns the current user, and rejects incorrect credentials', asy
     .set('Authorization', `Bearer ${login.body.token}`)
     .expect(200);
   assert.equal(currentUser.body.user.id, login.body.user.id);
-  assert.equal(currentUser.body.user.reminderTime, '09:00');
   await request(app)
     .post('/api/auth/login')
     .send({ email: 'test@example.com', password: 'wrong-password' })
     .expect(401);
-});
-
-test('updates the authenticated user reminder time and rejects invalid settings', async () => {
-  const updated = await apiRequest('put', '/api/auth/reminder-time')
-    .send({ reminderTime: '10:15' })
-    .expect(200);
-  assert.equal(updated.body.user.reminderTime, '10:15');
-  assert.equal((await User.findOne({ email: 'test@example.com' })).reminderTime, '10:15');
-
-  await apiRequest('put', '/api/auth/reminder-time').send({ reminderTime: '10:07' }).expect(400);
-  await apiRequest('put', '/api/auth/reminder-time')
-    .send({ reminderTime: '10:15', email: 'other@example.com' })
-    .expect(400);
-  await request(app).put('/api/auth/reminder-time').send({ reminderTime: '10:15' }).expect(401);
 });
 
 test('rejects missing, invalid, and expired authentication tokens', async () => {
@@ -332,12 +339,19 @@ test('updates complete and partial subscription data while retaining untouched f
     .expect(200);
   assert.equal(complete.body.name, 'Video');
   assert.equal(complete.body.cycle, 'monthly');
+  assert.equal(complete.body.reminderAt, '2027-02-13T03:30:00.000Z');
+
+  const customizedReminder = await apiRequest('put', `${url}/${created._id}`)
+    .send({ reminderAt: '2027-02-11T04:45:00.000Z' })
+    .expect(200);
+  assert.equal(customizedReminder.body.reminderAt, '2027-02-11T04:45:00.000Z');
 
   const partial = await apiRequest('put', `${url}/${created._id}`).send({ amount: 80 }).expect(200);
   assert.equal(partial.body.amount, 80);
   assert.equal(partial.body.name, 'Video');
   assert.equal(partial.body.cycle, 'monthly');
   assert.equal(partial.body.nextRenewal, '2027-02-15T00:00:00.000Z');
+  assert.equal(partial.body.reminderAt, '2027-02-11T04:45:00.000Z');
 });
 
 test('rejects invalid or protected fields and empty updates', async () => {
@@ -345,7 +359,7 @@ test('rejects invalid or protected fields and empty updates', async () => {
   await apiRequest('put', `${url}/${created._id}`).send({}).expect(400);
   await apiRequest('put', `${url}/${created._id}`).send({ amount: -1 }).expect(400);
   await apiRequest('put', `${url}/${created._id}`).send({ nextRenewal: '2023-02-29' }).expect(400);
-  for (const field of ['_id', 'createdAt', 'updatedAt', 'ownerId', 'userId', '$set']) {
+  for (const field of ['_id', 'createdAt', 'updatedAt', 'ownerId', 'userId', 'reminderSentFor', '$set']) {
     await apiRequest('put', `${url}/${created._id}`)
       .send({ [field]: 'attacker-value' })
       .expect(400);

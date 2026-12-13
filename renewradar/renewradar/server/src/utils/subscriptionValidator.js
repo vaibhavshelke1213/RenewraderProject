@@ -1,7 +1,10 @@
 export const MAX_SUBSCRIPTION_AMOUNT = 10_000_000;
 
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-const ALLOWED_FIELDS = new Set(['name', 'amount', 'cycle', 'nextRenewal']);
+const REMINDER_AT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const DEFAULT_REMINDER_HOUR_UTC = 3;
+const DEFAULT_REMINDER_MINUTE_UTC = 30;
+const ALLOWED_FIELDS = new Set(['name', 'amount', 'cycle', 'nextRenewal', 'reminderAt']);
 
 export class SubscriptionInputError extends Error {
   constructor(message) {
@@ -16,6 +19,19 @@ export function isValidDateOnly(value) {
   if (typeof value !== 'string' || !DATE_ONLY_PATTERN.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+export function isValidReminderAt(value) {
+  if (typeof value !== 'string' || !REMINDER_AT_PATTERN.test(value)) return false;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && date.toISOString() === value && date.getUTCMinutes() % 15 === 0;
+}
+
+function defaultReminderAt(renewalDate) {
+  const reminder = new Date(`${renewalDate}T00:00:00.000Z`);
+  reminder.setUTCDate(reminder.getUTCDate() - 2);
+  reminder.setUTCHours(DEFAULT_REMINDER_HOUR_UTC, DEFAULT_REMINDER_MINUTE_UTC, 0, 0);
+  return reminder.toISOString();
 }
 
 export function validateSubscriptionFields(fields, { partial = false } = {}) {
@@ -41,8 +57,7 @@ export function validateSubscriptionFields(fields, { partial = false } = {}) {
 
   if (Object.hasOwn(fields, 'amount')) {
     const amount =
-      typeof fields.amount === 'number' ||
-      (typeof fields.amount === 'string' && fields.amount.trim() !== '')
+      typeof fields.amount === 'number' || (typeof fields.amount === 'string' && fields.amount.trim() !== '')
         ? Number(fields.amount)
         : NaN;
     if (!Number.isFinite(amount) || amount < 0.01) {
@@ -68,6 +83,15 @@ export function validateSubscriptionFields(fields, { partial = false } = {}) {
       throw new SubscriptionInputError('Renewal date must be a valid YYYY-MM-DD date');
     }
     validated.nextRenewal = fields.nextRenewal;
+  }
+
+  if (Object.hasOwn(fields, 'reminderAt')) {
+    if (!isValidReminderAt(fields.reminderAt)) {
+      throw new SubscriptionInputError('Reminder date and time must be a valid ISO UTC date-time');
+    }
+    validated.reminderAt = fields.reminderAt;
+  } else if (Object.hasOwn(validated, 'nextRenewal') && (!partial || Object.hasOwn(fields, 'nextRenewal'))) {
+    validated.reminderAt = defaultReminderAt(validated.nextRenewal);
   }
 
   if (!partial) {

@@ -3,6 +3,7 @@ import { getConfig } from './config/env.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { createRenewalReminderSender, createSmtpTransport } from './services/emailService.js';
 import { startRenewalReminderScheduler } from './services/reminderScheduler.js';
+import { backfillSubscriptionReminders } from './services/subscriptionReminderMigration.js';
 import { createGracefulShutdown } from './utils/gracefulShutdown.js';
 import { logger } from './utils/logger.js';
 
@@ -30,6 +31,7 @@ async function start() {
   try {
     await connectDatabase(config.mongoUri);
     databaseConnected = true;
+    await backfillSubscriptionReminders({ logger });
     const emailTransport = config.smtp ? createSmtpTransport(config.smtp) : null;
     if (emailTransport) {
       try {
@@ -46,7 +48,7 @@ async function start() {
 
     const reminderScheduler = emailTransport
       ? startRenewalReminderScheduler({
-          timeZone: config.reminderTimezone,
+          timeZone: 'Asia/Kolkata',
           sendEmail: createRenewalReminderSender({
             transport: emailTransport,
             from: config.smtp.from,

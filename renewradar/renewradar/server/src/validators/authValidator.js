@@ -47,16 +47,3 @@ export function validateLogin(input) {
   }
   return { email, password };
 }
-
-export function validateReminderTime(input) {
-  assertObject(input);
-  rejectUnexpected(input, ['reminderTime']);
-
-  if (
-    typeof input.reminderTime !== 'string' ||
-    !/^(?:[01]\d|2[0-3]):(?:00|15|30|45)$/.test(input.reminderTime)
-  ) {
-    throw new AuthInputError('Reminder time must be a valid time in 15-minute intervals');
-  }
-  return input.reminderTime;
-}

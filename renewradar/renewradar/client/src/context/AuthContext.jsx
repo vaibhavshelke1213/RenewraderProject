@@ -16,12 +16,6 @@ export function AuthProvider({ children }) {
     setSession(result);
   }
 
-  async function updateReminderTime(reminderTime) {
-    const result = await request('/auth/reminder-time', 'PUT', { reminderTime }, { token: session.token });
-    setSession((current) => (current ? { ...current, user: result.user } : current));
-    return result.user;
-  }
-
   function logout() {
     setSession(null);
   }
@@ -33,7 +27,6 @@ export function AuthProvider({ children }) {
         token: session?.token ?? null,
         login,
         register,
-        updateReminderTime,
         logout,
       }}
     >

@@ -5,6 +5,13 @@ import RenewalStatus from './RenewalStatus.jsx';
 export default function SubscriptionCard({ subscription, disabled, onEdit, onDelete }) {
   const days = calculateDaysUntilRenewal(subscription.nextRenewal);
   const statusClass = days < 0 ? 'overdue' : days <= 7 ? 'soon' : 'upcoming';
+  const reminder = subscription.reminderAt
+    ? new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }).format(new Date(subscription.reminderAt))
+    : null;
   return (
     <li className={`subscription-card subscription-card--${statusClass}`}>
       <span className="subscription-card__logo" aria-hidden="true">
@@ -13,6 +20,7 @@ export default function SubscriptionCard({ subscription, disabled, onEdit, onDel
       <div className="subscription-card__identity">
         <strong>{subscription.name}</strong>
         <span className="subscription-card__cycle">{subscription.cycle} plan</span>
+        {reminder && <span className="subscription-card__reminder">Email reminder: {reminder}</span>}
       </div>
       <div className="subscription-card__renewal">
         <RenewalStatus renewalDate={subscription.nextRenewal} />

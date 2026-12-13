@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { currentUser, login, register, updateReminderTime } from '../controllers/authController.js';
+import { currentUser, login, register } from '../controllers/authController.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 
 const authRoutes = Router();
@@ -15,6 +15,5 @@ const loginLimiter = rateLimit({
 authRoutes.post('/register', loginLimiter, register);
 authRoutes.post('/login', loginLimiter, login);
 authRoutes.get('/me', requireAuth, currentUser);
-authRoutes.put('/reminder-time', requireAuth, updateReminderTime);
 
 export default authRoutes;

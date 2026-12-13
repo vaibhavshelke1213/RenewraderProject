@@ -20,13 +20,14 @@ function escapeHtml(value) {
 }
 
 export function createRenewalReminderSender({ transport, from, frontendOrigin }) {
-  return ({ to, recipientName, subscription, renewalDate }) => {
+  return ({ to, recipientName, subscription, renewalDate, reminderDateTime }) => {
     const name = subscription.name.replace(/[\r\n]+/g, ' ').trim();
     const greeting = recipientName || 'there';
     const text = [
       `Hi ${greeting},`,
       '',
-      `Your ${name} subscription renews on ${renewalDate}, in two days.`,
+      `Your ${name} subscription is scheduled to renew on ${renewalDate}.`,
+      `This reminder was scheduled for ${reminderDateTime}.`,
       'Review your subscriptions:',
       frontendOrigin,
       '',
@@ -36,9 +37,9 @@ export function createRenewalReminderSender({ transport, from, frontendOrigin })
     return transport.sendMail({
       from,
       to,
-      subject: `Renewal reminder: ${name} renews in 2 days`,
+      subject: `Renewal reminder: ${name} renews on ${renewalDate}`,
       text,
-      html: `<p>Hi ${escapeHtml(greeting)},</p><p>Your <strong>${escapeHtml(name)}</strong> subscription renews on <strong>${renewalDate}</strong>, in two days.</p><p><a href="${escapeHtml(frontendOrigin)}">Review your subscriptions</a></p><p>RenewRadar</p>`,
+      html: `<p>Hi ${escapeHtml(greeting)},</p><p>Your <strong>${escapeHtml(name)}</strong> subscription is scheduled to renew on <strong>${escapeHtml(renewalDate)}</strong>.</p><p>This reminder was scheduled for ${escapeHtml(reminderDateTime)}.</p><p><a href="${escapeHtml(frontendOrigin)}">Review your subscriptions</a></p><p>RenewRadar</p>`,
     });
   };
 }

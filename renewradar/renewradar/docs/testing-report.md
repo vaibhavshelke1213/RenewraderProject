@@ -6,13 +6,14 @@ This report distinguishes checks executed in this session from checks recorded i
 
 | Check | Command | Actual result | Status |
 | --- | --- | --- | --- |
-| Backend suite | `cd server && npm test` | 31 tests passed, 0 failed, 0 skipped, including per-account reminder-time settings and SMTP delivery, duplicate prevention, and retry coverage | Pass |
-| Frontend suite | `cd client && npm test` | 17 tests passed, 0 failed, 0 skipped, including saving the selected reminder time | Pass |
-| Frontend production build | `cd client && npm run build` | Vite production build succeeded after the reminder-time UI change | Pass |
+| Backend suite | `cd server && npm test` | 31 tests passed | Pass |
+| Frontend suite | `cd client && npm test` | 17 tests passed | Pass |
+| Frontend production build | `cd client && npm run build` | Vite production build completed successfully | Pass |
 | Server lint | `cd server && npm run lint` | ESLint completed successfully for server source and tests | Pass |
 | Client lint | `cd client && npm run lint` | ESLint completed successfully for client source | Pass |
 | Server format check | `cd server && npm run format:check` | 8 existing backend files still fail Prettier; newly added reminder service/test files are formatted | Existing formatting mismatches |
 | Docker Compose configuration | `docker compose config --quiet` | Compose config parsed successfully with placeholder JWT and SMTP environment values | Pass |
+| Local Compose runtime | `docker compose up --build -d`, frontend/API health probes, and `docker compose ps` | Frontend returned 200, API health returned `{"status":"ok"}`, and client/server/MongoDB reported healthy; existing MongoDB volume remained mounted | Pass |
 | Production dependency audit | `cd server && npm audit --omit=dev` | Reported 2 critical advisories in the existing Mongoose/MongoDB driver dependency chain; npm proposed a breaking Mongoose 9 upgrade, which was not applied | Findings |
 | Changed-file formatting | Prettier checks for modified client and server files | All changed JavaScript, JSX, and CSS files pass | Pass |
 | Client format check | `cd client && npm run format:check` | The existing workspace report records 8 formatting mismatches; not rerun after final edits | Existing formatting mismatches |
@@ -51,10 +52,11 @@ No test used a production database or real Gmail credentials. Backend tests use 
 | BE-25 | Shutdown | Close server before MongoDB disconnect; duplicate signal | One close, one disconnect, ordered events | Pass | Pass | `server/test/gracefulShutdown.test.js` |
 | BE-26 | Shutdown | Active request timeout | Force-close invoked | Pass | Pass | `server/test/gracefulShutdown.test.js` |
 | BE-27 | Health | Unauthenticated API health request | 200 health response | Pass | Pass | `server/test/api.test.js` |
-| BE-28 | Reminders | Renewal date in two calendar days; before and at 9:00 AM Asia/Kolkata | Date calculation and send-time boundary are correct | Pass | Pass | `server/test/reminder.test.js` |
-| BE-29 | Email | Multiple subscriptions due in two days sent through local SMTP; repeat scheduler run | Correct recipient/date for each email; successful reminders are not duplicated | Pass | Pass | `server/test/reminder.test.js` |
+| BE-28 | Reminders | Separate absolute reminder date-times on subscriptions | Each due subscription sends only when its own reminder time is reached | Pass | Pass | `server/test/reminder.test.js` |
+| BE-29 | Email | Multiple subscription-specific reminders sent through local SMTP; repeat scheduler run | Correct recipient/date/time for each email; successful sends are not duplicated | Pass | Pass | `server/test/reminder.test.js` |
 | BE-30 | Email | SMTP delivery failure then retry | Failed reminder remains eligible and is sent on retry | Pass | Pass | `server/test/reminder.test.js` |
-| BE-31 | Account preferences | Save reminder time for authenticated account; reject invalid intervals and unauthenticated updates | Preference is persisted for that account; invalid input 400 and unauthenticated update 401 | Pass | Pass | `server/test/api.test.js` |
+| BE-31 | Subscription reminders | Backfill existing subscriptions with a default schedule | Future reminders are set; past and previously sent reminders are not resent | Pass | Pass | `server/test/reminder.test.js` |
+| BE-32 | API | Set a custom reminder date-time and submit malformed or off-interval timestamps | Valid schedule is accepted; invalid timestamps are rejected | Pass | Pass | `server/test/api.test.js` |
 
 ## Frontend scenarios
 
@@ -76,7 +78,7 @@ No test used a production database or real Gmail credentials. Backend tests use 
 | FE-14 | Dates | Impossible renewal passed to calculation | Explicit `RangeError` | Pass | Pass | `client/src/utils/dateUtils.test.js` |
 | FE-15 | Auth UI | Login success, private view, sign out | Protected view only after token; sign out returns to login | Pass | Pass | `client/src/pages/AuthPage.test.jsx` |
 | FE-16 | Auth UI | Registration success | Registration request succeeds and protected view appears | Pass | Pass | `client/src/pages/AuthPage.test.jsx` |
-| FE-17 | Reminder settings | Select and save a quarter-hour reminder time | Selected value is saved for the account and confirmation is shown | Pass | Pass | `client/src/App.test.jsx` |
+| FE-17 | Subscription form | Set a custom date and time for one subscription's reminder | Only that subscription's reminder schedule is sent to the API | Pass | Pass | `client/src/App.test.jsx` |
 
 ## Formula and interpretation
 

@@ -17,7 +17,6 @@ test('parses valid runtime configuration and defaults', () => {
     frontendOrigin: 'http://localhost:5173',
     jwtSecret: validEnvironment.JWT_SECRET,
     smtp: null,
-    reminderTimezone: 'Asia/Kolkata',
   });
   assert.deepEqual(
     getConfig({
@@ -39,7 +38,7 @@ test('parses valid runtime configuration and defaults', () => {
   assert.equal(getConfig({ ...validEnvironment, PORT: '65535', NODE_ENV: 'production' }).port, 65535);
 });
 
-test('rejects invalid ports, modes, origins, partial email settings, timezones, and short JWT secrets', () => {
+test('rejects invalid ports, modes, origins, partial email settings, and short JWT secrets', () => {
   for (const PORT of ['0', '65536', '5.5', 'not-a-port']) {
     assert.throws(() => getConfig({ ...validEnvironment, PORT }), /PORT/);
   }
@@ -56,8 +55,4 @@ test('rejects invalid ports, modes, origins, partial email settings, timezones, 
   );
   assert.throws(() => getConfig({ ...validEnvironment, SMTP_PORT: '70000' }), /SMTP_PORT/);
   assert.throws(() => getConfig({ ...validEnvironment, SMTP_SECURE: 'sometimes' }), /SMTP_SECURE/);
-  assert.throws(
-    () => getConfig({ ...validEnvironment, REMINDER_TIMEZONE: 'Mars/Olympus' }),
-    /REMINDER_TIMEZONE/,
-  );
 });

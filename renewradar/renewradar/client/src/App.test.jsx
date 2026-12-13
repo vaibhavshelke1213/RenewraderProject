@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import App from './App.jsx';
 import { api } from './api.js';
 import { useAuth } from './context/AuthContext.jsx';
-import { getTodayDateString, parseDateOnly } from './utils/dateUtils.js';
+import { getTodayDateString } from './utils/dateUtils.js';
 
 vi.mock('./api.js', () => ({ api: vi.fn() }));
 vi.mock('./context/AuthContext.jsx', () => ({ useAuth: vi.fn(() => ({ token: 'test-token' })) }));
@@ -21,9 +21,17 @@ const subscription = {
 const emptyResult = { items: [], monthlyTotal: 0 };
 
 function addDays(date, days) {
-  const result = parseDateOnly(date);
+  const result = new Date(`${date}T00:00:00.000Z`);
   result.setUTCDate(result.getUTCDate() + days);
   return result.toISOString().slice(0, 10);
+}
+
+function reminderAtFor(date, time = '09:00') {
+  return new Date(`${date}T${time}:00+05:30`).toISOString();
+}
+
+function defaultReminderAt(renewalDate) {
+  return reminderAtFor(addDays(renewalDate, -2));
 }
 
 beforeEach(() => {
@@ -38,23 +46,47 @@ afterEach(() => {
 });
 
 describe('RenewRadar application', () => {
-  it('saves the account reminder time selected in Asia/Kolkata', async () => {
+  it('saves a distinct reminder date and time for a subscription', async () => {
     const user = userEvent.setup();
-    const updateReminderTime = vi.fn().mockResolvedValue({ reminderTime: '10:15' });
-    useAuth.mockReturnValue({
-      token: 'test-token',
-      user: { reminderTime: '09:00' },
-      updateReminderTime,
+    const renewalDate = addDays(today, 10);
+    const reminderDate = addDays(today, 5);
+    const savedSubscription = {
+      ...subscription,
+      name: 'Custom reminder plan',
+      nextRenewal: renewalDate,
+      reminderAt: reminderAtFor(reminderDate, '10:15'),
+    };
+    let getCount = 0;
+    api.mockImplementation((_path, method) => {
+      if (method === 'POST') return Promise.resolve(savedSubscription);
+      getCount += 1;
+      return Promise.resolve(
+        getCount === 1 ? emptyResult : { items: [savedSubscription], monthlyTotal: 100 },
+      );
     });
-    api.mockResolvedValueOnce(emptyResult);
     render(<App />);
 
     await screen.findByText('No subscriptions yet. Add your first one above.');
-    await user.selectOptions(screen.getByLabelText('Send time (Asia/Kolkata)'), '10:15');
-    await user.click(screen.getByRole('button', { name: 'Save reminder time' }));
+    await user.type(screen.getByLabelText('Name'), 'Custom reminder plan');
+    await user.type(screen.getByLabelText('Amount (₹)'), '100');
+    fireEvent.change(screen.getByLabelText('Next renewal'), { target: { value: renewalDate } });
+    fireEvent.change(screen.getByLabelText('Reminder date'), { target: { value: reminderDate } });
+    fireEvent.change(screen.getByLabelText('Reminder time (Asia/Kolkata)'), { target: { value: '10:15' } });
+    await user.click(screen.getByRole('button', { name: 'Add subscription' }));
 
-    expect((await screen.findByRole('status')).textContent).toBe('Reminder time saved.');
-    expect(updateReminderTime).toHaveBeenCalledWith('10:15');
+    expect(await screen.findByText('Custom reminder plan')).toBeTruthy();
+    expect(api).toHaveBeenCalledWith(
+      '',
+      'POST',
+      {
+        name: 'Custom reminder plan',
+        amount: 100,
+        cycle: 'monthly',
+        nextRenewal: renewalDate,
+        reminderAt: reminderAtFor(reminderDate, '10:15'),
+      },
+      { token: 'test-token' },
+    );
   });
 
   it('shows loading before rendering the list and dashboard total', async () => {
@@ -99,7 +131,13 @@ describe('RenewRadar application', () => {
     expect(api).toHaveBeenCalledWith(
       '',
       'POST',
-      { name: 'Cloud Storage', amount: 9, cycle: 'monthly', nextRenewal: addDays(today, 1) },
+      {
+        name: 'Cloud Storage',
+        amount: 9,
+        cycle: 'monthly',
+        nextRenewal: addDays(today, 1),
+        reminderAt: defaultReminderAt(addDays(today, 1)),
+      },
       { token: 'test-token' },
     );
   });
@@ -139,7 +177,13 @@ describe('RenewRadar application', () => {
     expect(api).toHaveBeenCalledWith(
       '/sub-1',
       'PUT',
-      { name: 'Music', amount: 1500, cycle: 'yearly', nextRenewal: today },
+      {
+        name: 'Music',
+        amount: 1500,
+        cycle: 'yearly',
+        nextRenewal: today,
+        reminderAt: defaultReminderAt(today),
+      },
       { token: 'test-token' },
     );
   });

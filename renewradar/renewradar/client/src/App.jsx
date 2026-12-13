@@ -2,15 +2,12 @@ import { useState } from 'react';
 import DashboardSummary from './components/DashboardSummary.jsx';
 import ErrorMessage from './components/ErrorMessage.jsx';
 import LoadingSpinner from './components/LoadingSpinner.jsx';
-import ReminderTimeSettings from './components/ReminderTimeSettings.jsx';
 import SubscriptionForm from './components/SubscriptionForm.jsx';
 import SubscriptionList from './components/SubscriptionList.jsx';
-import { useAuth } from './context/AuthContext.jsx';
 import { useSubscriptions } from './hooks/useSubscriptions.js';
 
 export default function App() {
   const [editing, setEditing] = useState(null);
-  const { user, updateReminderTime } = useAuth();
   const { data, loading, error, busy, create, update, remove } = useSubscriptions();
 
   async function save(form) {
@@ -38,9 +35,6 @@ export default function App() {
         </div>
       </div>
       {data && <DashboardSummary monthlyTotal={data.monthlyTotal} items={data.items} />}
-      {user && updateReminderTime && (
-        <ReminderTimeSettings reminderTime={user.reminderTime} onSave={updateReminderTime} />
-      )}
       <section className="workspace-grid" aria-label="Manage subscriptions">
         <section className="panel subscription-editor" aria-labelledby="editor-title">
           <div className="panel__heading">

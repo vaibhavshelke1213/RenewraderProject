@@ -1,7 +1,6 @@
 const DEFAULT_MONGO_URI = 'mongodb://127.0.0.1:27017/renewradar';
 const DEFAULT_FRONTEND_ORIGIN = 'http://localhost:5173';
 const DEFAULT_SMTP_HOST = 'smtp.gmail.com';
-const DEFAULT_REMINDER_TIMEZONE = 'Asia/Kolkata';
 const VALID_NODE_ENVS = new Set(['development', 'test', 'production']);
 
 export function getConfig(environment = process.env) {
@@ -62,13 +61,6 @@ export function getConfig(environment = process.env) {
     };
   }
 
-  const reminderTimezone = environment.REMINDER_TIMEZONE ?? DEFAULT_REMINDER_TIMEZONE;
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: reminderTimezone });
-  } catch {
-    throw new Error('REMINDER_TIMEZONE must be a valid IANA timezone');
-  }
-
   return {
     port,
     nodeEnv,
@@ -76,6 +68,5 @@ export function getConfig(environment = process.env) {
     frontendOrigin,
     jwtSecret,
     smtp,
-    reminderTimezone,
   };
 }
