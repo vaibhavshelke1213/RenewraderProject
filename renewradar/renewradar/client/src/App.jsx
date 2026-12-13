@@ -23,25 +23,60 @@ export default function App() {
   }
 
   return (
-    <main>
-      <h1>RenewRadar</h1>
-      {data && <DashboardSummary monthlyTotal={data.monthlyTotal} />}
-      <SubscriptionForm
-        key={editing?._id ?? 'new'}
-        initial={editing}
-        onSave={save}
-        onCancel={() => setEditing(null)}
-      />
-      <ErrorMessage message={error} />
-      {loading && <LoadingSpinner />}
-      {data && (
-        <SubscriptionList
-          items={data.items}
-          busy={busy}
-          onEdit={setEditing}
-          onDelete={deleteSubscription}
-        />
-      )}
+    <main className="dashboard">
+      <div className="dashboard__intro">
+        <div>
+          <p className="eyebrow">YOUR MONEY, IN THE LOOP</p>
+          <h1>Your subscriptions</h1>
+          <p className="dashboard__subtitle">Keep every renewal in view, without the surprises.</p>
+        </div>
+        <div className="dashboard__intro-mark" aria-hidden="true">
+          <span>↗</span>
+        </div>
+      </div>
+      {data && <DashboardSummary monthlyTotal={data.monthlyTotal} items={data.items} />}
+      <section className="workspace-grid" aria-label="Manage subscriptions">
+        <section className="panel subscription-editor" aria-labelledby="editor-title">
+          <div className="panel__heading">
+            <div className="panel__icon panel__icon--mint" aria-hidden="true">
+              ＋
+            </div>
+            <div>
+              <h2 id="editor-title">{editing ? 'Edit subscription' : 'Add a subscription'}</h2>
+              <p>{editing ? 'Update your billing details.' : 'Add a service to your renewal list.'}</p>
+            </div>
+          </div>
+          <SubscriptionForm
+            key={editing?._id ?? 'new'}
+            initial={editing}
+            onSave={save}
+            onCancel={() => setEditing(null)}
+          />
+        </section>
+        <section className="panel subscriptions-panel" aria-labelledby="subscriptions-title">
+          <div className="panel__heading subscriptions-panel__heading">
+            <div>
+              <p className="eyebrow">YOUR RECURRING BILLS</p>
+              <h2 id="subscriptions-title">Subscription list</h2>
+            </div>
+            {data && (
+              <span className="item-count">
+                {data.items.length} {data.items.length === 1 ? 'service' : 'services'}
+              </span>
+            )}
+          </div>
+          <ErrorMessage message={error} />
+          {loading && <LoadingSpinner />}
+          {data && (
+            <SubscriptionList
+              items={data.items}
+              busy={busy}
+              onEdit={setEditing}
+              onDelete={deleteSubscription}
+            />
+          )}
+        </section>
+      </section>
     </main>
   );
 }

@@ -45,35 +45,38 @@ export default function SubscriptionForm({ initial, onSave, onCancel }) {
   }
 
   return (
-    <form onSubmit={submit} aria-busy={busy}>
+    <form className="subscription-form" onSubmit={submit} aria-busy={busy}>
       <label>
-        Name
-        <input {...field('name')} maxLength={60} />
+        <span>Name</span>
+        <input {...field('name')} maxLength={60} placeholder="e.g. Netflix" />
       </label>
       <label>
-        Amount (₹)
+        <span>Amount (₹)</span>
         <input
           {...field('amount')}
           type="number"
           min="0.01"
           max={MAX_SUBSCRIPTION_AMOUNT}
           step="0.01"
+          placeholder="0.00"
         />
       </label>
       <label>
-        Billed
+        <span>Billed</span>
         <select {...field('cycle')}>
           <option value="monthly">Monthly</option>
           <option value="yearly">Yearly</option>
         </select>
       </label>
       <label>
-        Next renewal
+        <span>Next renewal</span>
         <input {...field('nextRenewal')} type="date" />
       </label>
-      <button disabled={busy}>{busy ? 'Saving…' : initial ? 'Save changes' : 'Add subscription'}</button>
+      <button className="primary-button" disabled={busy}>
+        {busy ? 'Saving…' : initial ? 'Save changes' : 'Add subscription'}
+      </button>
       {initial && (
-        <button type="button" disabled={busy} onClick={onCancel}>
+        <button className="secondary-button" type="button" disabled={busy} onClick={onCancel}>
           Cancel
         </button>
       )}

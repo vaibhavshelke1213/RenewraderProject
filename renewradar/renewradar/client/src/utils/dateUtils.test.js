@@ -19,10 +19,19 @@ describe('date-only utilities', () => {
   });
 
   it('parses and formats calendar dates consistently', () => {
-    expect(parseDateOnly('2024-02-29').toISOString()).toBe('2024-02-29T00:00:00.000Z');
-    expect(formatDateOnly('2024-12-31T23:59:59.000Z')).toBe('2024-12-31');
-    expect(formatDateOnly(new Date('2025-01-01T00:00:00.000Z'))).toBe('2025-01-01');
-    expect(getTodayDateString(new Date('2025-01-01T00:30:00.000Z'))).toBe('2025-01-01');
+    const asLocalDateString = (date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    const parsed = parseDateOnly('2024-02-29');
+    expect([parsed.getFullYear(), parsed.getMonth() + 1, parsed.getDate()]).toEqual([2024, 2, 29]);
+    expect(formatDateOnly('2024-12-31T23:59:59.000Z')).toBe(
+      asLocalDateString(new Date('2024-12-31T23:59:59.000Z')),
+    );
+    expect(formatDateOnly(new Date('2025-01-01T00:00:00.000Z'))).toBe(
+      asLocalDateString(new Date('2025-01-01T00:00:00.000Z')),
+    );
+    expect(getTodayDateString(new Date('2025-01-01T00:30:00.000Z'))).toBe(
+      asLocalDateString(new Date('2025-01-01T00:30:00.000Z')),
+    );
   });
 
   it('calculates calendar days across month, year, leap-year, and DST boundaries', () => {

@@ -1,3 +1,7 @@
 export default function LoadingSpinner() {
-  return <p role="status" aria-live="polite">Loading subscriptions…</p>;
+  return (
+    <p role="status" aria-live="polite">
+      Loading subscriptions…
+    </p>
+  );
 }

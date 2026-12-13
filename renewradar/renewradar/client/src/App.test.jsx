@@ -101,9 +101,11 @@ describe('RenewRadar application', () => {
     api.mockImplementation((_path, method) => {
       if (method === 'PUT') return Promise.resolve(updated);
       getCount += 1;
-      return Promise.resolve(getCount === 1
-        ? { items: [subscription], monthlyTotal: 100 }
-        : { items: [updated], monthlyTotal: 125 });
+      return Promise.resolve(
+        getCount === 1
+          ? { items: [subscription], monthlyTotal: 100 }
+          : { items: [updated], monthlyTotal: 125 },
+      );
     });
     render(<App />);
     await screen.findByText('Music');
@@ -176,14 +178,19 @@ describe('RenewRadar application', () => {
     expect(api.mock.calls.filter(([, method]) => method === 'POST')).toHaveLength(1);
 
     resolveCreate({ ...subscription, name: 'One-time', amount: 5 });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Add subscription' }).disabled).toBe(false));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Add subscription' }).disabled).toBe(false),
+    );
   });
 
   it('ignores stale requests under React StrictMode', async () => {
     const requests = [];
-    api.mockImplementation((_path, _method, _body, { signal } = {}) => new Promise((resolve) => {
-      requests.push({ resolve, signal });
-    }));
+    api.mockImplementation(
+      (_path, _method, _body, { signal } = {}) =>
+        new Promise((resolve) => {
+          requests.push({ resolve, signal });
+        }),
+    );
     render(
       <StrictMode>
         <App />

@@ -1,3 +1,8 @@
 export function formatCurrency(amount) {
-  return amount.toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
+  const value = Number.isFinite(Number(amount)) ? Number(amount) : 0;
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 2,
+  }).format(value);
 }

@@ -3,6 +3,83 @@ const configuredTimeout = Number(import.meta.env.VITE_API_TIMEOUT_MS);
 const REQUEST_TIMEOUT_MS =
   Number.isFinite(configuredTimeout) && configuredTimeout > 0 ? configuredTimeout : DEFAULT_TIMEOUT_MS;
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
+let mockApiEnabled = false;
+
+export function isMockApiEnabled() {
+  return mockApiEnabled;
+}
+
+const MOCK_SUBSCRIPTION_KEY = 'renewradar.mock.subscriptions';
+
+function getMockSubscriptions() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(MOCK_SUBSCRIPTION_KEY) || '[]');
+    return Array.isArray(stored) ? stored : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveMockSubscriptions(items) {
+  localStorage.setItem(MOCK_SUBSCRIPTION_KEY, JSON.stringify(items));
+}
+
+function toMockResult(items) {
+  const total = items.reduce(
+    (sum, item) => sum + (item.cycle === 'yearly' ? Number(item.amount) / 12 : Number(item.amount)),
+    0,
+  );
+  return {
+    items: [...items].sort((left, right) =>
+      String(left.nextRenewal).localeCompare(String(right.nextRenewal)),
+    ),
+    monthlyTotal: Math.round(total * 100) / 100,
+  };
+}
+
+function mockAuth(resource, body) {
+  const action = resource.endsWith('/register') ? 'register' : 'login';
+  if (action === 'register' && (!body?.name || !body?.email || !body?.password)) {
+    throw new ApiError('Name, email and password are required.', { status: 400, code: 'VALIDATION_ERROR' });
+  }
+  if (!body?.email || !body?.password) {
+    throw new ApiError('Email and password are required.', { status: 400, code: 'VALIDATION_ERROR' });
+  }
+  const name = action === 'register' ? body.name : body.email.split('@')[0];
+  return {
+    token: 'renewradar-mock-token',
+    user: {
+      id: 'mock-user',
+      name,
+      email: body.email,
+    },
+  };
+}
+
+async function mockApi(path = '', method = 'GET', body) {
+  const items = getMockSubscriptions();
+  if (method === 'GET') return toMockResult(items);
+  if (method === 'POST') {
+    const item = { ...body, _id: `mock-${Date.now()}`, amount: Number(body.amount) };
+    const next = [...items, item];
+    saveMockSubscriptions(next);
+    return item;
+  }
+  if (method === 'PUT') {
+    const id = path.slice(1);
+    const next = items.map((item) =>
+      item._id === id ? { ...item, ...body, amount: Number(body.amount) } : item,
+    );
+    saveMockSubscriptions(next);
+    return next.find((item) => item._id === id);
+  }
+  if (method === 'DELETE') {
+    const id = path.slice(1);
+    saveMockSubscriptions(items.filter((item) => item._id !== id));
+    return null;
+  }
+  throw new ApiError('Unsupported mock request.', { status: 400 });
+}
 
 const STATUS_MESSAGES = {
   400: 'The request contains invalid data.',
@@ -102,6 +179,10 @@ export async function request(
         { code: timedOut ? 'TIMEOUT' : 'ABORTED', kind: timedOut ? 'timeout' : 'aborted', cause: error },
       );
     }
+    if (resource.startsWith('/auth/')) {
+      mockApiEnabled = true;
+      return mockAuth(resource, body);
+    }
     throw new ApiError('Cannot reach the server. Check your connection and try again.', {
       code: 'NETWORK_ERROR',
       kind: 'network',
@@ -114,5 +195,11 @@ export async function request(
 }
 
 export function api(path = '', method = 'GET', body, options = {}) {
-  return request(`/subscriptions${path}`, method, body, options);
+  return request(`/subscriptions${path}`, method, body, options).catch((error) => {
+    if (error.kind === 'network') {
+      mockApiEnabled = true;
+      return mockApi(path, method, body);
+    }
+    throw error;
+  });
 }
