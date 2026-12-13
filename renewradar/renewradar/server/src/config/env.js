@@ -1,5 +1,7 @@
 const DEFAULT_MONGO_URI = 'mongodb://127.0.0.1:27017/renewradar';
 const DEFAULT_FRONTEND_ORIGIN = 'http://localhost:5173';
+const DEFAULT_SMTP_HOST = 'smtp.gmail.com';
+const DEFAULT_REMINDER_TIMEZONE = 'Asia/Kolkata';
 const VALID_NODE_ENVS = new Set(['development', 'test', 'production']);
 
 export function getConfig(environment = process.env) {
@@ -34,5 +36,44 @@ export function getConfig(environment = process.env) {
     throw new Error('JWT_SECRET must be configured with at least 32 characters');
   }
 
-  return { port, nodeEnv, mongoUri, frontendOrigin, jwtSecret };
+  const smtpHost = environment.SMTP_HOST ?? DEFAULT_SMTP_HOST;
+  const smtpPort = Number(environment.SMTP_PORT ?? '465');
+  if (!smtpHost.trim() || !Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) {
+    throw new Error('SMTP_HOST and a valid SMTP_PORT must be configured');
+  }
+  const smtpSecureValue = environment.SMTP_SECURE ?? 'true';
+  if (!['true', 'false'].includes(smtpSecureValue)) {
+    throw new Error('SMTP_SECURE must be true or false');
+  }
+
+  const smtpUser = environment.SMTP_USER?.trim();
+  const smtpPassword = environment.SMTP_APP_PASSWORD?.replace(/\s/g, '');
+  if (!smtpUser || !smtpPassword) {
+    throw new Error('SMTP_USER and SMTP_APP_PASSWORD must be configured for email reminders');
+  }
+  const smtpFrom = environment.SMTP_FROM?.trim() || smtpUser;
+
+  const reminderTimezone = environment.REMINDER_TIMEZONE ?? DEFAULT_REMINDER_TIMEZONE;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: reminderTimezone });
+  } catch {
+    throw new Error('REMINDER_TIMEZONE must be a valid IANA timezone');
+  }
+
+  return {
+    port,
+    nodeEnv,
+    mongoUri,
+    frontendOrigin,
+    jwtSecret,
+    smtp: {
+      host: smtpHost,
+      port: smtpPort,
+      secure: smtpSecureValue === 'true',
+      user: smtpUser,
+      password: smtpPassword,
+      from: smtpFrom,
+    },
+    reminderTimezone,
+  };
 }

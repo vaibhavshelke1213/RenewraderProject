@@ -12,6 +12,7 @@ const schema = new mongoose.Schema({
   },
   cycle: { type: String, enum: { values: ['monthly', 'yearly'], message: 'Cycle must be monthly or yearly' }, default: 'monthly' },
   nextRenewal: { type: Date, required: [true, 'Renewal date is required'] },
+  reminderSentFor: { type: String, select: false },
 }, { timestamps: true });
 
 export default mongoose.model('Subscription', schema);

@@ -21,6 +21,7 @@ test('graceful shutdown closes the server once before disconnecting MongoDB', as
     disconnectDatabase: async () => {
       disconnectCount += 1;
     },
+    stopBackgroundTasks: () => events.push('stop-background-tasks'),
     logger: {
       info: (event) => events.push(event),
       warn: (event) => events.push(event),
@@ -33,6 +34,7 @@ test('graceful shutdown closes the server once before disconnecting MongoDB', as
   const shuttingDown = shutdown('SIGTERM');
   await shutdown('SIGINT');
   assert.equal(closeCount, 1);
+  assert.ok(events.indexOf('shutdown_started') < events.indexOf('stop-background-tasks'));
   assert.equal(disconnectCount, 0);
   closeCallback();
   await shuttingDown;

@@ -1,10 +1,17 @@
-export function createGracefulShutdown({ server, disconnectDatabase, logger, timeoutMs = 10_000 }) {
+export function createGracefulShutdown({
+  server,
+  disconnectDatabase,
+  logger,
+  stopBackgroundTasks = () => {},
+  timeoutMs = 10_000,
+}) {
   let started = false;
 
   return async function shutdown(signal) {
     if (started) return;
     started = true;
     logger.info('shutdown_started', { signal });
+    stopBackgroundTasks();
 
     const timeout = setTimeout(() => {
       logger.warn('shutdown_timeout');

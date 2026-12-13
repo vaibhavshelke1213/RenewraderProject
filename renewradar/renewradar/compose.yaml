@@ -21,6 +21,13 @@ services:
       NODE_ENV: production
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:8080}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the root .env file}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SECURE: ${SMTP_SECURE:-true}
+      SMTP_USER: ${SMTP_USER:?Set SMTP_USER in the root .env file}
+      SMTP_APP_PASSWORD: ${SMTP_APP_PASSWORD:?Set SMTP_APP_PASSWORD in the root .env file}
+      SMTP_FROM: ${SMTP_FROM:-${SMTP_USER}}
+      REMINDER_TIMEZONE: ${REMINDER_TIMEZONE:-Asia/Kolkata}
     depends_on:
       mongo:
         condition: service_healthy

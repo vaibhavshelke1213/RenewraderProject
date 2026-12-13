@@ -105,7 +105,16 @@ PORT=5000
 NODE_ENV=development
 FRONTEND_ORIGIN=http://localhost:5173
 JWT_SECRET=replace-this-with-a-random-secret-at-least-32-characters
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER=your-account@gmail.com
+SMTP_APP_PASSWORD=your-google-app-password
+SMTP_FROM=RenewRadar <your-account@gmail.com>
+REMINDER_TIMEZONE=Asia/Kolkata
 ```
+
+Enable 2-Step Verification on the Gmail sender account, then create a Google App Password and use it for `SMTP_APP_PASSWORD` (not your regular Gmail password). Reminders go to each user's registered email at 9:00 AM in `REMINDER_TIMEZONE`, exactly two calendar days before renewal. The service retries unsent reminders every 15 minutes during that day and records successful sends to prevent duplicates.
 
 `client/.env`:
 
@@ -149,7 +158,7 @@ Install Docker Desktop (or another Docker Engine with Compose), then from the pr
 Copy-Item .env.docker.example .env
 ```
 
-Edit `.env` and replace `JWT_SECRET` with a unique random value of at least 32 characters. For a hosted domain, set `FRONTEND_ORIGIN` to the exact browser origin, including `https://`, and set `APP_PORT` to the host port you want to use.
+Edit `.env` and replace `JWT_SECRET` with a unique random value of at least 32 characters. Set `SMTP_USER` and `SMTP_APP_PASSWORD` to a Gmail sender account and its Google App Password. For a hosted domain, set `FRONTEND_ORIGIN` to the exact browser origin, including `https://`, and set `APP_PORT` to the host port you want to use. Keep `.env` private and never commit it.
 
 ```powershell
 docker compose up --build -d
@@ -195,7 +204,7 @@ Test results are recorded only after an actual run in `docs/testing-report.md`. 
 
 ## Known limitations
 
-- There is no email, SMS, or push reminder integration.
+- Email reminders use Gmail SMTP; they require a configured sender account and an internet connection.
 - Currency is currently INR-only.
 - Renewal dates remain stored dates; the application does not automatically roll a renewal forward after it passes.
 - The Compose setup supports a single Docker host; it does not provide high availability, automated backups, or TLS termination.
