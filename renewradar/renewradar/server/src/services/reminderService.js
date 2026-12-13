@@ -2,7 +2,7 @@ import Subscription from '../model.js';
 import { logger as defaultLogger } from '../utils/logger.js';
 
 const DAYS_BEFORE_RENEWAL = 2;
-const REMINDER_HOUR = 9;
+const DEFAULT_REMINDER_TIME = '09:00';
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 export function dateInTimezone(date, timeZone) {
@@ -23,14 +23,19 @@ export function addCalendarDays(dateOnly, days) {
   return date.toISOString().slice(0, 10);
 }
 
-export function hasReminderTimePassed(date, timeZone) {
+export function timeInTimezone(date, timeZone) {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
     hour: '2-digit',
+    minute: '2-digit',
     hourCycle: 'h23',
   }).formatToParts(date);
-  const hour = Number(parts.find(({ type }) => type === 'hour')?.value);
-  return hour >= REMINDER_HOUR;
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.hour}:${values.minute}`;
+}
+
+export function hasReminderTimePassed(date, timeZone, reminderTime = DEFAULT_REMINDER_TIME) {
+  return timeInTimezone(date, timeZone) >= reminderTime;
 }
 
 export async function sendDueRenewalReminders({
@@ -47,7 +52,7 @@ export async function sendDueRenewalReminders({
   const subscriptions = await Subscription.find({
     nextRenewal: { $gte: renewalStart, $lt: renewalEnd },
     reminderSentFor: { $ne: renewalDate },
-  }).populate({ path: 'ownerId', select: 'name email' });
+  }).populate({ path: 'ownerId', select: 'name email reminderTime' });
 
   let sent = 0;
   let failed = 0;
@@ -55,6 +60,7 @@ export async function sendDueRenewalReminders({
 
   for (const subscription of subscriptions) {
     const user = subscription.ownerId;
+    if (user && !hasReminderTimePassed(now, timeZone, user.reminderTime ?? DEFAULT_REMINDER_TIME)) continue;
     if (!user?.email) {
       skipped += 1;
       logger.warn('renewal_reminder_missing_recipient', { subscriptionId: subscription.id });

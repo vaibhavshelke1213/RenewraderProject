@@ -108,13 +108,13 @@ JWT_SECRET=replace-this-with-a-random-secret-at-least-32-characters
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=465
 SMTP_SECURE=true
-SMTP_USER=your-account@gmail.com
-SMTP_APP_PASSWORD=your-google-app-password
-SMTP_FROM=RenewRadar <your-account@gmail.com>
+SMTP_USER=
+SMTP_APP_PASSWORD=
+SMTP_FROM=
 REMINDER_TIMEZONE=Asia/Kolkata
 ```
 
-Enable 2-Step Verification on the Gmail sender account, then create a Google App Password and use it for `SMTP_APP_PASSWORD` (not your regular Gmail password). Reminders go to each user's registered email at 9:00 AM in `REMINDER_TIMEZONE`, exactly two calendar days before renewal. The service retries unsent reminders every 15 minutes during that day and records successful sends to prevent duplicates. SMTP settings are optional: without both `SMTP_USER` and `SMTP_APP_PASSWORD`, the API starts normally but email reminders are disabled and a warning is logged. When SMTP is configured but temporarily unreachable, the API still starts and failed reminder deliveries are retried.
+To enable email, turn on 2-Step Verification for the Gmail sender account, create a Google App Password, and set `SMTP_USER` and `SMTP_APP_PASSWORD` (not your regular Gmail password). Each user can choose a reminder time in the dashboard in 15-minute increments. Reminders go to the account's registered email two calendar days before renewal, at the selected time in `REMINDER_TIMEZONE` (Asia/Kolkata by default). Failed deliveries are retried every 15 minutes during that day; successful sends are recorded to prevent duplicates. SMTP settings are optional: without both credentials, the API starts normally but email reminders are disabled and a warning is logged.
 
 `client/.env`:
 

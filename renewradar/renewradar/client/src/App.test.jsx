@@ -4,10 +4,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import App from './App.jsx';
 import { api } from './api.js';
+import { useAuth } from './context/AuthContext.jsx';
 import { getTodayDateString, parseDateOnly } from './utils/dateUtils.js';
 
 vi.mock('./api.js', () => ({ api: vi.fn() }));
-vi.mock('./context/AuthContext.jsx', () => ({ useAuth: () => ({ token: 'test-token' }) }));
+vi.mock('./context/AuthContext.jsx', () => ({ useAuth: vi.fn(() => ({ token: 'test-token' })) }));
 
 const today = getTodayDateString();
 const subscription = {
@@ -27,6 +28,7 @@ function addDays(date, days) {
 
 beforeEach(() => {
   api.mockReset();
+  useAuth.mockReturnValue({ token: 'test-token' });
   vi.stubGlobal('confirm', vi.fn());
 });
 
@@ -36,6 +38,25 @@ afterEach(() => {
 });
 
 describe('RenewRadar application', () => {
+  it('saves the account reminder time selected in Asia/Kolkata', async () => {
+    const user = userEvent.setup();
+    const updateReminderTime = vi.fn().mockResolvedValue({ reminderTime: '10:15' });
+    useAuth.mockReturnValue({
+      token: 'test-token',
+      user: { reminderTime: '09:00' },
+      updateReminderTime,
+    });
+    api.mockResolvedValueOnce(emptyResult);
+    render(<App />);
+
+    await screen.findByText('No subscriptions yet. Add your first one above.');
+    await user.selectOptions(screen.getByLabelText('Send time (Asia/Kolkata)'), '10:15');
+    await user.click(screen.getByRole('button', { name: 'Save reminder time' }));
+
+    expect((await screen.findByRole('status')).textContent).toBe('Reminder time saved.');
+    expect(updateReminderTime).toHaveBeenCalledWith('10:15');
+  });
+
   it('shows loading before rendering the list and dashboard total', async () => {
     let resolveList;
     api.mockReturnValueOnce(new Promise((resolve) => (resolveList = resolve)));

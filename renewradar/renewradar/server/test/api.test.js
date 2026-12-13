@@ -27,11 +27,12 @@ beforeEach(async () => {
     email: 'test@example.com',
     passwordHash: await bcrypt.hash('test-password-123', 4),
   });
-  token = jwt.sign(
-    { sub: user.id },
-    testSecret,
-    { algorithm: 'HS256', audience: JWT_AUDIENCE, expiresIn: '1h', issuer: JWT_ISSUER },
-  );
+  token = jwt.sign({ sub: user.id }, testSecret, {
+    algorithm: 'HS256',
+    audience: JWT_AUDIENCE,
+    expiresIn: '1h',
+    issuer: JWT_ISSUER,
+  });
 });
 after(async () => {
   await mongoose.disconnect();
@@ -60,15 +61,18 @@ async function createUserToken(email) {
     email,
     passwordHash: await bcrypt.hash('test-password-123', 4),
   });
-  return jwt.sign(
-    { sub: user.id },
-    testSecret,
-    { algorithm: 'HS256', audience: JWT_AUDIENCE, expiresIn: '1h', issuer: JWT_ISSUER },
-  );
+  return jwt.sign({ sub: user.id }, testSecret, {
+    algorithm: 'HS256',
+    audience: JWT_AUDIENCE,
+    expiresIn: '1h',
+    issuer: JWT_ISSUER,
+  });
 }
 
 async function createSubscription(overrides = {}) {
-  const { body } = await apiRequest('post', url).send({ ...sample, ...overrides }).expect(201);
+  const { body } = await apiRequest('post', url)
+    .send({ ...sample, ...overrides })
+    .expect(201);
   return body;
 }
 
@@ -82,30 +86,50 @@ test('creates a valid subscription and applies the monthly cycle default', async
 
 test('rejects missing required fields, blank names, and invalid amounts', async () => {
   await apiRequest('post', url).send({}).expect(400);
-  await apiRequest('post', url).send({ ...sample, name: '   ' }).expect(400);
-  await apiRequest('post', url).send({ ...sample, amount: -5 }).expect(400);
-  await apiRequest('post', url).send({ ...sample, amount: 0 }).expect(400);
-  await apiRequest('post', url).send({ ...sample, amount: 'Infinity' }).expect(400);
+  await apiRequest('post', url)
+    .send({ ...sample, name: '   ' })
+    .expect(400);
+  await apiRequest('post', url)
+    .send({ ...sample, amount: -5 })
+    .expect(400);
+  await apiRequest('post', url)
+    .send({ ...sample, amount: 0 })
+    .expect(400);
+  await apiRequest('post', url)
+    .send({ ...sample, amount: 'Infinity' })
+    .expect(400);
 });
 
 test('rejects unsupported cycles and invalid or non-date-only renewal dates', async () => {
-  await apiRequest('post', url).send({ ...sample, cycle: 'weekly' }).expect(400);
-  await apiRequest('post', url).send({ ...sample, nextRenewal: '2025-02-29' }).expect(400);
-  await apiRequest('post', url).send({ ...sample, nextRenewal: '2025-02-28T00:00:00Z' }).expect(400);
+  await apiRequest('post', url)
+    .send({ ...sample, cycle: 'weekly' })
+    .expect(400);
+  await apiRequest('post', url)
+    .send({ ...sample, nextRenewal: '2025-02-29' })
+    .expect(400);
+  await apiRequest('post', url)
+    .send({ ...sample, nextRenewal: '2025-02-28T00:00:00Z' })
+    .expect(400);
 });
 
 test('rejects amounts above the documented maximum', async () => {
   await createSubscription({ amount: MAX_SUBSCRIPTION_AMOUNT });
-  await apiRequest('post', url).send({ ...sample, amount: MAX_SUBSCRIPTION_AMOUNT + 0.01 }).expect(400);
+  await apiRequest('post', url)
+    .send({ ...sample, amount: MAX_SUBSCRIPTION_AMOUNT + 0.01 })
+    .expect(400);
 });
 
 test('rejects unexpected and protected fields on create', async () => {
   for (const field of ['_id', 'createdAt', 'updatedAt', 'ownerId', 'userId', '$set', 'unexpected']) {
-    await apiRequest('post', url).send({ ...sample, [field]: 'attacker-value' }).expect(400);
+    await apiRequest('post', url)
+      .send({ ...sample, [field]: 'attacker-value' })
+      .expect(400);
   }
   await apiRequest('post', url)
     .set('Content-Type', 'application/json')
-    .send('{"name":"Music","amount":1200,"cycle":"yearly","nextRenewal":"2027-01-15","__proto__":{"ownerId":"foreign"}}')
+    .send(
+      '{"name":"Music","amount":1200,"cycle":"yearly","nextRenewal":"2027-01-15","__proto__":{"ownerId":"foreign"}}',
+    )
     .expect(400);
 });
 
@@ -129,6 +153,7 @@ test('registers a user without returning a password hash', async () => {
     .expect(201);
   assert.equal(body.user.name, 'New User');
   assert.equal(body.user.email, 'new@example.com');
+  assert.equal(body.user.reminderTime, '09:00');
   assert.equal(typeof body.token, 'string');
   assert.equal(Object.hasOwn(body.user, 'passwordHash'), false);
 
@@ -140,9 +165,18 @@ test('rejects duplicate email and invalid or unexpected registration input', asy
   const registration = { name: 'New User', email: 'new@example.com', password: 'secure-password' };
   await request(app).post('/api/auth/register').send(registration).expect(201);
   await request(app).post('/api/auth/register').send(registration).expect(409);
-  await request(app).post('/api/auth/register').send({ ...registration, password: 'short' }).expect(400);
-  await request(app).post('/api/auth/register').send({ ...registration, email: 'invalid' }).expect(400);
-  await request(app).post('/api/auth/register').send({ ...registration, passwordHash: 'untrusted' }).expect(400);
+  await request(app)
+    .post('/api/auth/register')
+    .send({ ...registration, password: 'short' })
+    .expect(400);
+  await request(app)
+    .post('/api/auth/register')
+    .send({ ...registration, email: 'invalid' })
+    .expect(400);
+  await request(app)
+    .post('/api/auth/register')
+    .send({ ...registration, passwordHash: 'untrusted' })
+    .expect(400);
 });
 
 test('logs in, returns the current user, and rejects incorrect credentials', async () => {
@@ -158,7 +192,25 @@ test('logs in, returns the current user, and rejects incorrect credentials', asy
     .set('Authorization', `Bearer ${login.body.token}`)
     .expect(200);
   assert.equal(currentUser.body.user.id, login.body.user.id);
-  await request(app).post('/api/auth/login').send({ email: 'test@example.com', password: 'wrong-password' }).expect(401);
+  assert.equal(currentUser.body.user.reminderTime, '09:00');
+  await request(app)
+    .post('/api/auth/login')
+    .send({ email: 'test@example.com', password: 'wrong-password' })
+    .expect(401);
+});
+
+test('updates the authenticated user reminder time and rejects invalid settings', async () => {
+  const updated = await apiRequest('put', '/api/auth/reminder-time')
+    .send({ reminderTime: '10:15' })
+    .expect(200);
+  assert.equal(updated.body.user.reminderTime, '10:15');
+  assert.equal((await User.findOne({ email: 'test@example.com' })).reminderTime, '10:15');
+
+  await apiRequest('put', '/api/auth/reminder-time').send({ reminderTime: '10:07' }).expect(400);
+  await apiRequest('put', '/api/auth/reminder-time')
+    .send({ reminderTime: '10:15', email: 'other@example.com' })
+    .expect(400);
+  await request(app).put('/api/auth/reminder-time').send({ reminderTime: '10:15' }).expect(401);
 });
 
 test('rejects missing, invalid, and expired authentication tokens', async () => {
@@ -170,7 +222,10 @@ test('rejects missing, invalid, and expired authentication tokens', async () => 
     expiresIn: '-1s',
     issuer: JWT_ISSUER,
   });
-  const response = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${expired}`).expect(401);
+  const response = await request(app)
+    .get('/api/auth/me')
+    .set('Authorization', `Bearer ${expired}`)
+    .expect(401);
   assert.equal(response.body.code, 'TOKEN_EXPIRED');
 
   const wrongIssuer = jwt.sign({ sub: new mongoose.Types.ObjectId().toString() }, testSecret, {
@@ -236,9 +291,15 @@ test('sorts by renewal date ascending by default and descending when requested',
   await createSubscription({ name: 'Earlier', nextRenewal: '2027-01-01' });
 
   const ascending = await apiRequest('get', url).expect(200);
-  assert.deepEqual(ascending.body.items.map((item) => item.name), ['Earlier', 'Later']);
+  assert.deepEqual(
+    ascending.body.items.map((item) => item.name),
+    ['Earlier', 'Later'],
+  );
   const descending = await apiRequest('get', `${url}?sort=desc`).expect(200);
-  assert.deepEqual(descending.body.items.map((item) => item.name), ['Later', 'Earlier']);
+  assert.deepEqual(
+    descending.body.items.map((item) => item.name),
+    ['Later', 'Earlier'],
+  );
   await apiRequest('get', `${url}?sort=random`).expect(400);
 });
 
@@ -285,7 +346,9 @@ test('rejects invalid or protected fields and empty updates', async () => {
   await apiRequest('put', `${url}/${created._id}`).send({ amount: -1 }).expect(400);
   await apiRequest('put', `${url}/${created._id}`).send({ nextRenewal: '2023-02-29' }).expect(400);
   for (const field of ['_id', 'createdAt', 'updatedAt', 'ownerId', 'userId', '$set']) {
-    await apiRequest('put', `${url}/${created._id}`).send({ [field]: 'attacker-value' }).expect(400);
+    await apiRequest('put', `${url}/${created._id}`)
+      .send({ [field]: 'attacker-value' })
+      .expect(400);
   }
 });
 

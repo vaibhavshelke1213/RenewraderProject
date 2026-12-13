@@ -23,15 +23,16 @@ function jwtSecret() {
 }
 
 function createToken(user) {
-  return jwt.sign(
-    { sub: user.id },
-    jwtSecret(),
-    { algorithm: 'HS256', audience: JWT_AUDIENCE, expiresIn: '1h', issuer: JWT_ISSUER },
-  );
+  return jwt.sign({ sub: user.id }, jwtSecret(), {
+    algorithm: 'HS256',
+    audience: JWT_AUDIENCE,
+    expiresIn: '1h',
+    issuer: JWT_ISSUER,
+  });
 }
 
 function toPublicUser(user) {
-  return { id: user.id, name: user.name, email: user.email };
+  return { id: user.id, name: user.name, email: user.email, reminderTime: user.reminderTime ?? '09:00' };
 }
 
 export async function registerUser({ name, email, password }) {
@@ -56,6 +57,15 @@ export async function loginUser({ email, password }) {
 }
 
 export async function getPublicUser(userId) {
-  const user = await User.findById(userId).select('name email');
+  const user = await User.findById(userId).select('name email reminderTime');
+  return user ? toPublicUser(user) : null;
+}
+
+export async function updateUserReminderTime(userId, reminderTime) {
+  const user = await User.findByIdAndUpdate(
+    userId,
+    { reminderTime },
+    { new: true, runValidators: true },
+  ).select('name email reminderTime');
   return user ? toPublicUser(user) : null;
 }

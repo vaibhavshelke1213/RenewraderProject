@@ -65,11 +65,14 @@ after(async () => {
 test('calculates the two-day reminder date and honors the configured local send time', () => {
   const beforeNine = new Date('2027-01-13T03:29:00.000Z');
   const atNine = new Date('2027-01-13T03:30:00.000Z');
+  const atNineFifteen = new Date('2027-01-13T03:45:00.000Z');
 
   assert.equal(dateInTimezone(beforeNine, 'Asia/Kolkata'), '2027-01-13');
   assert.equal(addCalendarDays('2027-01-13', 2), '2027-01-15');
   assert.equal(hasReminderTimePassed(beforeNine, 'Asia/Kolkata'), false);
   assert.equal(hasReminderTimePassed(atNine, 'Asia/Kolkata'), true);
+  assert.equal(hasReminderTimePassed(atNine, 'Asia/Kolkata', '09:15'), false);
+  assert.equal(hasReminderTimePassed(atNineFifteen, 'Asia/Kolkata', '09:15'), true);
 });
 
 test('emails each matching renewal through SMTP once and ignores other dates', async () => {
@@ -77,6 +80,12 @@ test('emails each matching renewal through SMTP once and ignores other dates', a
     name: 'Asha',
     email: 'asha@example.test',
     passwordHash: 'test-hash',
+  });
+  const laterUser = await User.create({
+    name: 'Later Reminder',
+    email: 'later@example.test',
+    passwordHash: 'test-hash',
+    reminderTime: '09:15',
   });
   const dueSubscription = await Subscription.create({
     ownerId: user.id,
@@ -106,9 +115,16 @@ test('emails each matching renewal through SMTP once and ignores other dates', a
     cycle: 'yearly',
     nextRenewal: new Date('2027-01-16T00:00:00.000Z'),
   });
+  await Subscription.create({
+    ownerId: laterUser.id,
+    name: 'Later Email',
+    amount: 79,
+    cycle: 'monthly',
+    nextRenewal: new Date('2027-01-15T00:00:00.000Z'),
+  });
 
   const result = await sendDueRenewalReminders({
-    now: new Date('2027-01-13T04:30:00.000Z'),
+    now: new Date('2027-01-13T03:30:00.000Z'),
     timeZone: 'Asia/Kolkata',
     sendEmail,
     logger: { info() {}, warn() {}, error() {} },
@@ -129,6 +145,10 @@ test('emails each matching renewal through SMTP once and ignores other dates', a
   );
   assert.ok(receivedMessages.every((message) => /2027-01-15/.test(message)));
   assert.equal(
+    receivedMessages.some((message) => /later@example\.test/i.test(message)),
+    false,
+  );
+  assert.equal(
     (await Subscription.findById(dueSubscription.id).select('+reminderSentFor')).reminderSentFor,
     '2027-01-15',
   );
@@ -138,13 +158,14 @@ test('emails each matching renewal through SMTP once and ignores other dates', a
   );
 
   const secondRun = await sendDueRenewalReminders({
-    now: new Date('2027-01-13T04:45:00.000Z'),
+    now: new Date('2027-01-13T03:45:00.000Z'),
     timeZone: 'Asia/Kolkata',
     sendEmail,
     logger: { info() {}, warn() {}, error() {} },
   });
-  assert.equal(secondRun.sent, 0);
-  assert.equal(receivedMessages.length, 2);
+  assert.equal(secondRun.sent, 1);
+  assert.equal(receivedMessages.length, 3);
+  assert.ok(receivedMessages.some((message) => /To: later@example\.test/i.test(message)));
 });
 
 test('leaves failed deliveries eligible for a later retry', async () => {

@@ -247,6 +247,16 @@ a {
   margin-bottom: 22px;
 }
 
+.reminder-settings {
+  margin-bottom: 22px;
+}
+
+.reminder-settings__note {
+  margin: 0;
+  color: #75878a;
+  font-size: 11px;
+}
+
 .summary-card {
   position: relative;
   min-height: 148px;

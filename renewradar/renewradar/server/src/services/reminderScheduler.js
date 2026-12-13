@@ -1,12 +1,12 @@
 import cron from 'node-cron';
-import { hasReminderTimePassed, sendDueRenewalReminders } from './reminderService.js';
+import { sendDueRenewalReminders } from './reminderService.js';
 import { logger as defaultLogger } from '../utils/logger.js';
 
 export function startRenewalReminderScheduler({ timeZone, sendEmail, logger = defaultLogger }) {
   let running = false;
 
   const run = async () => {
-    if (running || !hasReminderTimePassed(new Date(), timeZone)) return;
+    if (running) return;
     running = true;
     try {
       const result = await sendDueRenewalReminders({ timeZone, sendEmail, logger });
