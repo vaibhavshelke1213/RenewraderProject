@@ -36,22 +36,31 @@ export function getConfig(environment = process.env) {
     throw new Error('JWT_SECRET must be configured with at least 32 characters');
   }
 
-  const smtpHost = environment.SMTP_HOST ?? DEFAULT_SMTP_HOST;
-  const smtpPort = Number(environment.SMTP_PORT ?? '465');
-  if (!smtpHost.trim() || !Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) {
-    throw new Error('SMTP_HOST and a valid SMTP_PORT must be configured');
-  }
-  const smtpSecureValue = environment.SMTP_SECURE ?? 'true';
-  if (!['true', 'false'].includes(smtpSecureValue)) {
-    throw new Error('SMTP_SECURE must be true or false');
-  }
-
   const smtpUser = environment.SMTP_USER?.trim();
   const smtpPassword = environment.SMTP_APP_PASSWORD?.replace(/\s/g, '');
-  if (!smtpUser || !smtpPassword) {
-    throw new Error('SMTP_USER and SMTP_APP_PASSWORD must be configured for email reminders');
+  if (Boolean(smtpUser) !== Boolean(smtpPassword)) {
+    throw new Error('SMTP_USER and SMTP_APP_PASSWORD must both be configured to enable email reminders');
   }
-  const smtpFrom = environment.SMTP_FROM?.trim() || smtpUser;
+  let smtp = null;
+  if (smtpUser && smtpPassword) {
+    const smtpHost = environment.SMTP_HOST ?? DEFAULT_SMTP_HOST;
+    const smtpPort = Number(environment.SMTP_PORT ?? '465');
+    if (!smtpHost.trim() || !Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) {
+      throw new Error('SMTP_HOST and a valid SMTP_PORT must be configured');
+    }
+    const smtpSecureValue = environment.SMTP_SECURE ?? 'true';
+    if (!['true', 'false'].includes(smtpSecureValue)) {
+      throw new Error('SMTP_SECURE must be true or false');
+    }
+    smtp = {
+      host: smtpHost,
+      port: smtpPort,
+      secure: smtpSecureValue === 'true',
+      user: smtpUser,
+      password: smtpPassword,
+      from: environment.SMTP_FROM?.trim() || smtpUser,
+    };
+  }
 
   const reminderTimezone = environment.REMINDER_TIMEZONE ?? DEFAULT_REMINDER_TIMEZONE;
   try {
@@ -66,14 +75,7 @@ export function getConfig(environment = process.env) {
     mongoUri,
     frontendOrigin,
     jwtSecret,
-    smtp: {
-      host: smtpHost,
-      port: smtpPort,
-      secure: smtpSecureValue === 'true',
-      user: smtpUser,
-      password: smtpPassword,
-      from: smtpFrom,
-    },
+    smtp,
     reminderTimezone,
   };
 }

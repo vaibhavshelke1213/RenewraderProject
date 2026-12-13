@@ -30,29 +30,38 @@ async function start() {
   try {
     await connectDatabase(config.mongoUri);
     databaseConnected = true;
-    const emailTransport = createSmtpTransport(config.smtp);
-    await emailTransport.verify();
-    logger.info('email_delivery_ready');
+    const emailTransport = config.smtp ? createSmtpTransport(config.smtp) : null;
+    if (emailTransport) {
+      try {
+        await emailTransport.verify();
+        logger.info('email_delivery_ready');
+      } catch (error) {
+        logger.error('email_delivery_verification_failed', { errorName: error.name || 'Error' });
+      }
+    } else {
+      logger.warn('email_reminders_disabled', { reason: 'SMTP credentials are not configured' });
+    }
     const server = await listen(config.port);
     logger.info('server_started', { port: config.port, nodeEnv: config.nodeEnv });
 
-    const sendEmail = createRenewalReminderSender({
-      transport: emailTransport,
-      from: config.smtp.from,
-      frontendOrigin: config.frontendOrigin,
-    });
-    const reminderScheduler = startRenewalReminderScheduler({
-      timeZone: config.reminderTimezone,
-      sendEmail,
-      logger,
-    });
+    const reminderScheduler = emailTransport
+      ? startRenewalReminderScheduler({
+          timeZone: config.reminderTimezone,
+          sendEmail: createRenewalReminderSender({
+            transport: emailTransport,
+            from: config.smtp.from,
+            frontendOrigin: config.frontendOrigin,
+          }),
+          logger,
+        })
+      : null;
     const shutdown = createGracefulShutdown({
       server,
       disconnectDatabase,
       logger,
       stopBackgroundTasks: () => {
-        reminderScheduler.stop();
-        emailTransport.close();
+        reminderScheduler?.stop();
+        emailTransport?.close();
       },
       timeoutMs: SHUTDOWN_TIMEOUT_MS,
     });

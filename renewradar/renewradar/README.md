@@ -114,7 +114,7 @@ SMTP_FROM=RenewRadar <your-account@gmail.com>
 REMINDER_TIMEZONE=Asia/Kolkata
 ```
 
-Enable 2-Step Verification on the Gmail sender account, then create a Google App Password and use it for `SMTP_APP_PASSWORD` (not your regular Gmail password). Reminders go to each user's registered email at 9:00 AM in `REMINDER_TIMEZONE`, exactly two calendar days before renewal. The service retries unsent reminders every 15 minutes during that day and records successful sends to prevent duplicates.
+Enable 2-Step Verification on the Gmail sender account, then create a Google App Password and use it for `SMTP_APP_PASSWORD` (not your regular Gmail password). Reminders go to each user's registered email at 9:00 AM in `REMINDER_TIMEZONE`, exactly two calendar days before renewal. The service retries unsent reminders every 15 minutes during that day and records successful sends to prevent duplicates. SMTP settings are optional: without both `SMTP_USER` and `SMTP_APP_PASSWORD`, the API starts normally but email reminders are disabled and a warning is logged. When SMTP is configured but temporarily unreachable, the API still starts and failed reminder deliveries are retried.
 
 `client/.env`:
 
@@ -158,7 +158,7 @@ Install Docker Desktop (or another Docker Engine with Compose), then from the pr
 Copy-Item .env.docker.example .env
 ```
 
-Edit `.env` and replace `JWT_SECRET` with a unique random value of at least 32 characters. Set `SMTP_USER` and `SMTP_APP_PASSWORD` to a Gmail sender account and its Google App Password. For a hosted domain, set `FRONTEND_ORIGIN` to the exact browser origin, including `https://`, and set `APP_PORT` to the host port you want to use. Keep `.env` private and never commit it.
+Edit `.env` and replace `JWT_SECRET` with a unique random value of at least 32 characters. To enable reminders, set both `SMTP_USER` and `SMTP_APP_PASSWORD` to a Gmail sender account and its Google App Password. For a hosted domain, set `FRONTEND_ORIGIN` to the exact browser origin, including `https://`, and set `APP_PORT` to the host port you want to use. Keep `.env` private and never commit it.
 
 ```powershell
 docker compose up --build -d
