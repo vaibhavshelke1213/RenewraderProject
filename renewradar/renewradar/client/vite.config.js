@@ -1,2 +1,8 @@
 import react from '@vitejs/plugin-react';
-export default { plugins: [react()], server: { proxy: { '/api': 'http://localhost:5000' } } };
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  plugins: [react()],
+  server: { proxy: { '/api': 'http://localhost:5000' } },
+  test: { environment: 'jsdom', clearMocks: true, restoreMocks: true },
+});

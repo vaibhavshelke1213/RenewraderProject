@@ -1,52 +1,196 @@
 # RenewRadar
-Tracks recurring subscriptions so renewals don't catch you by surprise and you know your monthly spend.
+
+RenewRadar is a small MERN application for tracking recurring subscriptions, monthly spending, and upcoming renewal dates.
 
 ## Features
-- Add, edit and delete monthly or yearly subscriptions
-- Monthly equivalent total (yearly ÷ 12), sorted by renewal date
-- Highlights renewals due within 7 days or overdue
-- Client and server validation with readable errors
 
-## Technologies
-MongoDB, Mongoose, Express 5, React, Vite, Node.js, node:test, Supertest
+- Register and sign in with a JWT access token.
+- Store passwords as bcrypt hashes; password hashes are never returned by the API.
+- Create, list, update, and delete monthly or yearly subscriptions.
+- Keep subscription queries isolated to the authenticated owner.
+- Sort subscriptions by renewal date and calculate a normalized monthly total.
+- Highlight subscriptions that are overdue or due within seven days.
+- Validate input on both the client and server.
+- Cancel stale frontend requests and prevent duplicate mutations.
+- Limit authentication attempts with an API rate limiter.
+- Run backend API tests against MongoMemoryServer and frontend tests with Vitest and Testing Library.
+
+## Technology stack
+
+- Frontend: React 19, Vite, JavaScript ES modules, Vitest, React Testing Library
+- Backend: Node.js, Express 5, Mongoose, JWT, bcryptjs, Supertest
+- Database: MongoDB local instance or MongoDB Atlas
+- Quality: ESLint, Prettier, GitHub Actions CI
 
 ## Architecture
-React (client) → `/api` via Vite proxy → Express (server) → Mongoose → MongoDB
 
-- `server/src`: `model.js` (schema), `app.js` (routes, errors), `server.js` (startup)
-- `client/src`: `api.js` (requests), `App.jsx` (state, list), `SubscriptionForm.jsx`
+```text
+React UI
+  -> frontend API client (fetch, timeout, AbortController)
+  -> Express routes and authentication middleware
+  -> controllers and validation/mapping utilities
+  -> Mongoose models
+  -> MongoDB
+```
 
-| Method | Path | Result |
-|---|---|---|
-| GET | /api/subscriptions | `{ items, monthlyTotal }` |
-| POST | /api/subscriptions | 201 |
-| PUT | /api/subscriptions/:id | 200 / 404 |
-| DELETE | /api/subscriptions/:id | 204 / 404 |
+The backend keeps environment parsing, database connection, HTTP startup, graceful shutdown, authentication, validation, and subscription persistence in separate modules. The authenticated user id comes from the verified JWT; clients cannot choose an owner id.
 
-## Setup and run
-Needs Node 20+ and MongoDB (local or Atlas).
+## Project structure
 
-    cd server && npm install && npm run dev
-    cd client && npm install && npm run dev   # second terminal
+```text
+renewradar/
+├── client/
+│   ├── src/components/       reusable UI pieces
+│   ├── src/context/          authentication context
+│   ├── src/hooks/            subscription state and request lifecycle
+│   ├── src/pages/            authentication page
+│   ├── src/utils/            date, currency, and subscription helpers
+│   └── src/api.js            timeout and cancellation-aware API client
+├── server/
+│   ├── src/config/           runtime and database configuration
+│   ├── src/controllers/      authentication HTTP handlers
+│   ├── src/middleware/       JWT protection
+│   ├── src/models/           User model
+│   ├── src/routes/           authentication routes
+│   ├── src/services/         authentication service
+│   ├── src/utils/            mapping, validation, logging, shutdown
+│   ├── src/model.js          subscription schema
+│   └── test/                 API, configuration, and shutdown tests
+└── docs/                     screenshot and project reports
+```
 
-Open http://localhost:5173. The default database is local. For Atlas, set `MONGO_URI` in your shell (see `server/.env.example`; `.env` is not loaded automatically, or run `node --env-file=.env src/server.js`).
+## API
 
-## Testing
-`cd server && npm test` covers CRUD, the total, and invalid input against a temporary MongoDB (downloaded on first run).
+Authentication routes are rate-limited:
 
-## Screenshot
-![RenewRadar](docs/screenshot.png)
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/auth/register` | Create an account |
+| POST | `/api/auth/login` | Return a JWT and user summary |
+| GET | `/api/auth/me` | Return the authenticated user |
+
+Protected subscription routes require `Authorization: Bearer <token>`:
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/subscriptions?sort=asc` | List owned subscriptions and monthly total |
+| POST | `/api/subscriptions` | Create an owned subscription |
+| PUT | `/api/subscriptions/:id` | Update an owned subscription |
+| DELETE | `/api/subscriptions/:id` | Delete an owned subscription |
+
+The monthly total is calculated as `monthly amount + yearly amount / 12`, rounded to two decimal places for presentation. Amounts are currently treated as INR by the UI and are not converted between currencies.
+
+Renewal dates use `YYYY-MM-DD` as calendar dates in the client. Date parsing and day arithmetic use UTC calendar boundaries rather than locale-formatted strings or local elapsed-time hours, so month, year, timezone, and daylight-saving transitions do not shift the displayed renewal day. MongoDB continues to store a Date value at UTC midnight for compatibility; API ISO timestamps are reduced to their UTC date for date-only UI operations.
+
+## Prerequisites
+
+- Node.js 20 or newer
+- npm
+- MongoDB local server or a MongoDB Atlas URI
+
+## Configuration
+
+Copy the example files and edit the local values. Do not commit the resulting `.env` files.
+
+```powershell
+Copy-Item server/.env.example server/.env
+Copy-Item client/.env.example client/.env
+```
+
+`server/.env`:
+
+```env
+MONGO_URI=mongodb://127.0.0.1:27017/renewradar
+PORT=5000
+NODE_ENV=development
+FRONTEND_ORIGIN=http://localhost:5173
+JWT_SECRET=replace-this-with-a-random-secret-at-least-32-characters
+```
+
+`client/.env`:
+
+```env
+VITE_API_BASE_URL=/api
+VITE_API_TIMEOUT_MS=10000
+```
+
+## Run locally
+
+From the `renewradar` project directory, install dependencies once:
+
+```powershell
+cd server
+npm install
+cd ../client
+npm install
+```
+
+Start the backend in one terminal:
+
+```powershell
+cd server
+npm run dev
+```
+
+Start the frontend in a second terminal:
+
+```powershell
+cd client
+npm run dev
+```
+
+Open `http://localhost:5173`. If PowerShell blocks `npm.ps1`, use `npm.cmd` with the same command.
+
+## Testing and quality checks
+
+Run these commands from the corresponding directory:
+
+```powershell
+cd server
+npm test
+npm run lint
+npm run format:check
+
+cd ../client
+npm test
+npm run lint
+npm run format:check
+npm run build
+```
+
+Test results are recorded only after an actual run in `docs/testing-report.md`. The current repository also contains a `docs/screenshot.png`; no hosted demonstration link is claimed.
+
+## Security notes
+
+- JWTs use HS256 with a configured secret, fixed issuer/audience, one-hour expiry, and are required for subscription routes.
+- The access token is kept in application memory rather than persistent browser storage. Signing out clears the local token; already-issued tokens remain valid until expiry.
+- Passwords are hashed with bcryptjs.
+- Subscription queries use the authenticated owner id.
+- Unknown fields and protected ownership fields are rejected by mapping/validation utilities.
+- Request bodies are limited to 10 KB.
+- CORS accepts the configured frontend origin.
+- Authentication attempts are rate-limited.
+- Express does not trust forwarded proxy headers by default. Configure a narrowly scoped trusted proxy only when deploying behind a known proxy; otherwise clients behind that proxy share its rate-limit address.
+- Environment files, credentials, keys, build output, logs, and dependencies are ignored by Git.
+- Existing records without an owner are not automatically migrated or made public; migration requires a separate decision.
 
 ## Known limitations
-- No authentication; everyone shares one list (not safe to host publicly as is)
-- INR only, no pagination or reminders
-- Renewal dates do not roll forward after they pass
-- Local development setup only; no production deployment config
-- No automated frontend tests in the repo
 
-## AI development experience
-_Fill in from your own Code0 sessions (3–5 tasks)._
+- There is no email, SMS, or push reminder integration.
+- Currency is currently INR-only.
+- Renewal dates remain stored dates; the application does not automatically roll a renewal forward after it passes.
+- There is no production deployment configuration.
+- GitHub Actions CI is configured at the repository root; the workflow has not yet been observed running on GitHub.
+- Legacy ownerless records remain inaccessible until an explicit migration is approved.
+- The current testing report records existing formatting mismatches; run the format checks again after resolving them.
 
-| Task | Prompt used | How Code0 helped | What I verified | Outcome |
-|---|---|---|---|---|
-| | | | | |
+## Documentation
+
+- `docs/code0-experience.md` records actual CodeZero activities as they happen.
+- `docs/testing-report.md` records executed test commands and results.
+- `docs/issue-resolution-report.md` records evidence-backed issue status.
+- `docs/screenshot.png` is the available local application screenshot.
+
+## Developer
+
+RenewRadar was developed as a CodeZero-assisted MERN project. Development activities and independent verification are documented separately; no activity is marked as independently verified until it is actually checked.

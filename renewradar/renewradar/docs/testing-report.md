@@ -1,0 +1,74 @@
+# RenewRadar testing report
+
+This report distinguishes checks executed in this session from checks recorded in the existing workspace report. A CI workflow file is present at the Git repository root, but no GitHub Actions run has been observed. The independent/manual verification column remains pending for the developer.
+
+## Executed summary
+
+| Check | Command | Actual result | Status |
+| --- | --- | --- | --- |
+| Backend suite | `cd server && npm test` | 26 tests passed, 0 failed, 0 skipped, including `__proto__` rejection and JWT issuer/audience checks | Pass |
+| Frontend suite | `cd client && npm test` | 16 tests passed, 0 failed, 0 skipped | Pass |
+| Frontend production build | `cd client && npm run build` | Vite build succeeded before the final small auth error-message cleanup; not rerun after that edit | Not re-executed after final edit |
+| Server lint | `cd server && npm run lint` | The existing workspace report records an earlier successful lint run; not rerun after final edits | Not re-executed |
+| Client lint | `cd client && npm run lint` | The existing workspace report records an earlier successful lint run; not rerun after final edits | Not re-executed |
+| Server format check | `cd server && npm run format:check` | The existing workspace report records 8 formatting mismatches; not rerun after final edits | Failing in prior run |
+| Client format check | `cd client && npm run format:check` | The existing workspace report records 8 formatting mismatches; not rerun after final edits | Failing in prior run |
+| CI execution | GitHub Actions | Workflow was added, but no remote run was available | Not executed |
+
+No test used a production database. Backend tests use MongoMemoryServer and delete test users/subscriptions before each API test. MongoDB connections and the memory server are closed after the suite.
+
+## Backend scenarios
+
+| Test ID | Module | Input/scenario | Expected result | Actual result | Status | Related file |
+| --- | --- | --- | --- | --- | --- | --- |
+| BE-01 | API | Create valid monthly subscription | 201 and stored normalized fields | Pass | Pass | `server/test/api.test.js` |
+| BE-02 | API | Missing fields, blank name, zero/negative/non-finite amount | 400 | Pass | Pass | `server/test/api.test.js` |
+| BE-03 | API | Unsupported cycle and invalid/non-date-only renewal date | 400 | Pass | Pass | `server/test/api.test.js` |
+| BE-04 | API | Amount at and above INR 10,000,000 maximum | Maximum accepted, greater rejected | Pass | Pass | `server/test/api.test.js` |
+| BE-05 | API | `_id`, timestamps, owner fields, `$set`, unknown field | 400 | Pass | Pass | `server/test/api.test.js` |
+| BE-06 | API | Empty owned-subscription list | Empty items and zero total | Pass | Pass | `server/test/api.test.js` |
+| BE-07 | Auth | Subscription request without token | 401 for list/create/update/delete | Pass | Pass | `server/test/api.test.js` |
+| BE-08 | Auth | Register normalized new email/password | 201, token/user, no password hash in response | Pass | Pass | `server/test/api.test.js` |
+| BE-09 | Auth | Duplicate email, short password, invalid email, protected field | 409 or 400 as applicable | Pass | Pass | `server/test/api.test.js` |
+| BE-10 | Auth | Correct and incorrect credentials; `/me` with valid token | Valid login/current user; wrong password 401 | Pass | Pass | `server/test/api.test.js` |
+| BE-11 | Auth | Missing, invalid, expired token | 401; expiry has `TOKEN_EXPIRED` code | Pass | Pass | `server/test/api.test.js` |
+| BE-12 | Ownership | User B lists/updates/deletes User A subscription | Empty list and 404 for foreign mutation; User A total unchanged | Pass | Pass | `server/test/api.test.js` |
+| BE-13 | Ownership | Legacy record with no owner | Hidden from every user's list and totals | Pass | Pass | `server/test/api.test.js` |
+| BE-14 | Sorting | Multiple renewal dates, default asc and `sort=desc` | Correct requested order; unsupported order 400 | Pass | Pass | `server/test/api.test.js` |
+| BE-15 | Sorting | Same renewal date | Stable `_id` tie-break ordering | Pass | Pass | `server/test/api.test.js` |
+| BE-16 | Totals | Monthly 10.01 and yearly 12.35 | Monthly equivalent rounded to 11.04 | Pass | Pass | `server/test/api.test.js` |
+| BE-17 | Totals | Monthly 0.01 and maximum yearly amount | Correct two-decimal result 833333.34 | Pass | Pass | `server/test/api.test.js` |
+| BE-18 | Update | Full update then amount-only update | Updated data returned and other fields retained | Pass | Pass | `server/test/api.test.js` |
+| BE-19 | Update | Empty update, invalid values, protected fields | 400 | Pass | Pass | `server/test/api.test.js` |
+| BE-20 | Resource errors | Valid missing ID and malformed ObjectId | 404 and 400 respectively | Pass | Pass | `server/test/api.test.js` |
+| BE-21 | Delete | Delete monthly and yearly records | 204, removed in MongoDB, total recalculated | Pass | Pass | `server/test/api.test.js` |
+| BE-22 | Parsing | Malformed JSON | 400 | Pass | Pass | `server/test/api.test.js` |
+| BE-23 | Environment | Valid defaults and maximum valid port | Parsed config returned | Pass | Pass | `server/test/env.test.js` |
+| BE-24 | Environment | Invalid port, mode, URI, origin, short JWT secret | Configuration rejected | Pass | Pass | `server/test/env.test.js` |
+| BE-25 | Shutdown | Close server before MongoDB disconnect; duplicate signal | One close, one disconnect, ordered events | Pass | Pass | `server/test/gracefulShutdown.test.js` |
+| BE-26 | Shutdown | Active request timeout | Force-close invoked | Pass | Pass | `server/test/gracefulShutdown.test.js` |
+
+## Frontend scenarios
+
+| Test ID | Module | Input/scenario | Expected result | Actual result | Status | Related file |
+| --- | --- | --- | --- | --- | --- | --- |
+| FE-01 | App | Delayed initial list response | Loading shown, then list/total/today status | Pass | Pass | `client/src/App.test.jsx` |
+| FE-02 | App | Empty API response | Empty state shown | Pass | Pass | `client/src/App.test.jsx` |
+| FE-03 | Form | Valid add form | POST, updated total/list, form reset | Pass | Pass | `client/src/App.test.jsx` |
+| FE-04 | Form | Missing required field | Native form validation prevents invalid submit | Pass | Pass | `client/src/App.test.jsx` |
+| FE-05 | Edit | Change amount on existing subscription | PUT includes only allowed fields and refreshed record appears | Pass | Pass | `client/src/App.test.jsx` |
+| FE-06 | Delete | Cancel and confirm browser confirmation | Cancel makes no request; confirmed delete removes item | Pass | Pass | `client/src/App.test.jsx` |
+| FE-07 | Error state | API mutation rejects | Error displayed and button becomes usable again | Pass | Pass | `client/src/App.test.jsx` |
+| FE-08 | Busy state | Rapid duplicate create clicks | Only one POST while pending | Pass | Pass | `client/src/App.test.jsx` |
+| FE-09 | Request lifecycle | StrictMode double effect and out-of-order results | Aborted/stale response ignored | Pass | Pass | `client/src/App.test.jsx` |
+| FE-10 | Dates | Valid leap day, impossible/malformed values | Strict calendar-date validation | Pass | Pass | `client/src/utils/dateUtils.test.js` |
+| FE-11 | Dates | UTC parse/format and date-only input | Stable `YYYY-MM-DD` output | Pass | Pass | `client/src/utils/dateUtils.test.js` |
+| FE-12 | Dates | Month/year/leap-year/DST boundaries | Integer calendar-day differences | Pass | Pass | `client/src/utils/dateUtils.test.js` |
+| FE-13 | Dates | Today, future, overdue | Correct renewal status and overdue flag | Pass | Pass | `client/src/utils/dateUtils.test.js` |
+| FE-14 | Dates | Impossible renewal passed to calculation | Explicit `RangeError` | Pass | Pass | `client/src/utils/dateUtils.test.js` |
+| FE-15 | Auth UI | Login success, private view, sign out | Protected view only after token; sign out returns to login | Pass | Pass | `client/src/pages/AuthPage.test.jsx` |
+| FE-16 | Auth UI | Registration success | Registration request succeeds and protected view appears | Pass | Pass | `client/src/pages/AuthPage.test.jsx` |
+
+## Formula and interpretation
+
+The only supported billing cycles are monthly and yearly. Monthly contributes `amount`; yearly contributes `amount / 12`; the total is the sum of those monthly equivalents rounded to two decimal places. The application currently uses INR only, so no currencies are combined.
