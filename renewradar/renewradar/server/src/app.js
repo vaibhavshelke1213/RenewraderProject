@@ -14,6 +14,7 @@ const app = express();
 const allowedOrigin = process.env.FRONTEND_ORIGIN || 'http://localhost:5173';
 app.use(cors({ origin: allowedOrigin }));
 app.use(express.json({ limit: '10kb' }));
+app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 app.use('/api/auth', authRoutes);
 app.use('/api/subscriptions', requireAuth);
 

@@ -141,6 +141,25 @@ npm run dev
 
 Open `http://localhost:5173`. If PowerShell blocks `npm.ps1`, use `npm.cmd` with the same command.
 
+## Run with Docker Compose
+
+Install Docker Desktop (or another Docker Engine with Compose), then from the project directory:
+
+```powershell
+Copy-Item .env.docker.example .env
+```
+
+Edit `.env` and replace `JWT_SECRET` with a unique random value of at least 32 characters. For a hosted domain, set `FRONTEND_ORIGIN` to the exact browser origin, including `https://`, and set `APP_PORT` to the host port you want to use.
+
+```powershell
+docker compose up --build -d
+docker compose ps
+```
+
+Open `http://localhost:8080` (or your configured host and port). The client container serves the built app and proxies `/api` requests to the API container. MongoDB data persists in the `mongo-data` Docker volume across restarts. To stop the app, run `docker compose down`; `docker compose down -v` also permanently removes the database volume.
+
+For an internet-facing deployment, use HTTPS through a trusted reverse proxy and store `.env` secrets securely. Do not expose the MongoDB or API containers directly to the internet.
+
 ## Testing and quality checks
 
 Run these commands from the corresponding directory:
@@ -179,7 +198,7 @@ Test results are recorded only after an actual run in `docs/testing-report.md`. 
 - There is no email, SMS, or push reminder integration.
 - Currency is currently INR-only.
 - Renewal dates remain stored dates; the application does not automatically roll a renewal forward after it passes.
-- There is no production deployment configuration.
+- The Compose setup supports a single Docker host; it does not provide high availability, automated backups, or TLS termination.
 - GitHub Actions CI is configured at the repository root; the workflow has not yet been observed running on GitHub.
 - Legacy ownerless records remain inaccessible until an explicit migration is approved.
 - The current testing report records existing formatting mismatches; run the format checks again after resolving them.

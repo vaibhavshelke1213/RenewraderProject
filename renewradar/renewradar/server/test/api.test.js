@@ -41,6 +41,11 @@ after(async () => {
 const url = '/api/subscriptions';
 const sample = { name: 'Music', amount: 1200, cycle: 'yearly', nextRenewal: '2027-01-15' };
 
+test('reports API health without authentication', async () => {
+  const { body } = await request(app).get('/api/health').expect(200);
+  assert.deepEqual(body, { status: 'ok' });
+});
+
 function apiRequest(method, path) {
   return apiRequestWithToken(method, path, token);
 }
