@@ -149,7 +149,7 @@ export default function SubscriptionForm({ initial, onSave, onCancel }) {
         <input
           {...field('reminderTime')}
           type="time"
-          step="900"
+          step="60"
           onChange={(event) => {
             setCustomReminder(true);
             setForm((current) => ({ ...current, reminderTime: event.target.value }));

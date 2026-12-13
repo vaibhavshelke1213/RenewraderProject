@@ -18,7 +18,7 @@ export function startRenewalReminderScheduler({ timeZone, sendEmail, logger = de
     }
   };
 
-  const task = cron.schedule('*/15 * * * *', run, { timezone: timeZone });
+  const task = cron.schedule('* * * * *', run, { timezone: timeZone });
   void run();
 
   return { stop: () => task.stop() };

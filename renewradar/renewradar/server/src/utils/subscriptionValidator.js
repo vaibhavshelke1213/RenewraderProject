@@ -1,7 +1,7 @@
 export const MAX_SUBSCRIPTION_AMOUNT = 10_000_000;
 
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-const REMINDER_AT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const REMINDER_AT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00\.000Z$/;
 const DEFAULT_REMINDER_HOUR_UTC = 3;
 const DEFAULT_REMINDER_MINUTE_UTC = 30;
 const ALLOWED_FIELDS = new Set(['name', 'amount', 'cycle', 'nextRenewal', 'reminderAt']);
@@ -24,7 +24,7 @@ export function isValidDateOnly(value) {
 export function isValidReminderAt(value) {
   if (typeof value !== 'string' || !REMINDER_AT_PATTERN.test(value)) return false;
   const date = new Date(value);
-  return Number.isFinite(date.getTime()) && date.toISOString() === value && date.getUTCMinutes() % 15 === 0;
+  return Number.isFinite(date.getTime()) && date.toISOString() === value;
 }
 
 function defaultReminderAt(renewalDate) {

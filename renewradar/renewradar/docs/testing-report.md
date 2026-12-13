@@ -56,7 +56,7 @@ No test used a production database or real Gmail credentials. Backend tests use 
 | BE-29 | Email | Multiple subscription-specific reminders sent through local SMTP; repeat scheduler run | Correct recipient/date/time for each email; successful sends are not duplicated | Pass | Pass | `server/test/reminder.test.js` |
 | BE-30 | Email | SMTP delivery failure then retry | Failed reminder remains eligible and is sent on retry | Pass | Pass | `server/test/reminder.test.js` |
 | BE-31 | Subscription reminders | Backfill existing subscriptions with a default schedule | Future reminders are set; past and previously sent reminders are not resent | Pass | Pass | `server/test/reminder.test.js` |
-| BE-32 | API | Set a custom reminder date-time and submit malformed or off-interval timestamps | Valid schedule is accepted; invalid timestamps are rejected | Pass | Pass | `server/test/api.test.js` |
+| BE-32 | API | Set a reminder at 7:36 PM Asia/Kolkata and submit malformed or sub-minute timestamps | Minute-precise schedule is accepted; invalid ISO timestamps are rejected | Pass | Pass | `server/test/api.test.js` |
 
 ## Frontend scenarios
 
@@ -78,7 +78,7 @@ No test used a production database or real Gmail credentials. Backend tests use 
 | FE-14 | Dates | Impossible renewal passed to calculation | Explicit `RangeError` | Pass | Pass | `client/src/utils/dateUtils.test.js` |
 | FE-15 | Auth UI | Login success, private view, sign out | Protected view only after token; sign out returns to login | Pass | Pass | `client/src/pages/AuthPage.test.jsx` |
 | FE-16 | Auth UI | Registration success | Registration request succeeds and protected view appears | Pass | Pass | `client/src/pages/AuthPage.test.jsx` |
-| FE-17 | Subscription form | Set a custom date and time for one subscription's reminder | Only that subscription's reminder schedule is sent to the API | Pass | Pass | `client/src/App.test.jsx` |
+| FE-17 | Subscription form | Set a custom date and time including 7:36 PM for one subscription's reminder | Minute-precise schedule is converted and sent to the API | Pass | Pass | `client/src/App.test.jsx` |
 
 ## Formula and interpretation
 

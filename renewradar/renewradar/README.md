@@ -113,7 +113,7 @@ SMTP_APP_PASSWORD=
 SMTP_FROM=
 ```
 
-To enable email, turn on 2-Step Verification for the Gmail sender account, create a Google App Password, and set `SMTP_USER` and `SMTP_APP_PASSWORD` (not your regular Gmail password). Each subscription has its own exact reminder date and time, entered in 15-minute increments in Asia/Kolkata time. New subscriptions default to two days before renewal at 9:00 AM; editing the renewal date updates that default unless you customize its reminder schedule. Existing subscriptions are safely backfilled to the default schedule on server startup; past or previously sent reminders are not resent. The scheduler checks every 15 minutes and records successful sends to prevent duplicates. SMTP settings are optional: without both credentials, the API starts normally but email reminders are disabled and a warning is logged.
+To enable email, turn on 2-Step Verification for the Gmail sender account, create a Google App Password, and set `SMTP_USER` and `SMTP_APP_PASSWORD` (not your regular Gmail password). Each subscription has its own exact reminder date and time, set to the minute in Asia/Kolkata time. New subscriptions default to two days before renewal at 9:00 AM; editing the renewal date updates that default unless you customize its reminder schedule. Existing subscriptions are safely backfilled to the default schedule on server startup; past or previously sent reminders are not resent. The scheduler checks every minute and records successful sends to prevent duplicates. SMTP settings are optional: without both credentials, the API starts normally but email reminders are disabled and a warning is logged.
 
 `client/.env`:
 

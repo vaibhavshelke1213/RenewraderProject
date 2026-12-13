@@ -54,7 +54,7 @@ describe('RenewRadar application', () => {
       ...subscription,
       name: 'Custom reminder plan',
       nextRenewal: renewalDate,
-      reminderAt: reminderAtFor(reminderDate, '10:15'),
+      reminderAt: reminderAtFor(reminderDate, '19:36'),
     };
     let getCount = 0;
     api.mockImplementation((_path, method) => {
@@ -71,7 +71,7 @@ describe('RenewRadar application', () => {
     await user.type(screen.getByLabelText('Amount (₹)'), '100');
     fireEvent.change(screen.getByLabelText('Next renewal'), { target: { value: renewalDate } });
     fireEvent.change(screen.getByLabelText('Reminder date'), { target: { value: reminderDate } });
-    fireEvent.change(screen.getByLabelText('Reminder time (Asia/Kolkata)'), { target: { value: '10:15' } });
+    fireEvent.change(screen.getByLabelText('Reminder time (Asia/Kolkata)'), { target: { value: '19:36' } });
     await user.click(screen.getByRole('button', { name: 'Add subscription' }));
 
     expect(await screen.findByText('Custom reminder plan')).toBeTruthy();
@@ -83,7 +83,7 @@ describe('RenewRadar application', () => {
         amount: 100,
         cycle: 'monthly',
         nextRenewal: renewalDate,
-        reminderAt: reminderAtFor(reminderDate, '10:15'),
+        reminderAt: reminderAtFor(reminderDate, '19:36'),
       },
       { token: 'test-token' },
     );

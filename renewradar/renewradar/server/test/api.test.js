@@ -115,11 +115,16 @@ test('rejects unsupported cycles and invalid or non-date-only renewal dates', as
 
 test('accepts custom reminder date-times and rejects invalid timestamps', async () => {
   const custom = await apiRequest('post', url)
-    .send({ ...sample, reminderAt: '2027-01-12T04:45:00.000Z' })
+    .send({ ...sample, reminderAt: '2027-01-12T14:06:00.000Z' })
     .expect(201);
-  assert.equal(custom.body.reminderAt, '2027-01-12T04:45:00.000Z');
+  assert.equal(custom.body.reminderAt, '2027-01-12T14:06:00.000Z');
 
-  for (const reminderAt of ['2027-01-12', '2027-02-30T04:45:00.000Z', '2027-01-12T04:47:00.000Z']) {
+  for (const reminderAt of [
+    '2027-01-12',
+    '2027-02-30T04:45:00.000Z',
+    '2027-01-12T14:06:30.000Z',
+    '2027-01-12T14:06:00.000+00:00',
+  ]) {
     await apiRequest('post', url)
       .send({ ...sample, reminderAt })
       .expect(400);
