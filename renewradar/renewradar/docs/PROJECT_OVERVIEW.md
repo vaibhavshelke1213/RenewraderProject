@@ -152,8 +152,6 @@ The tree lists maintained project files and directories; generated dependencies,
 - Existing records without an owner are not automatically assigned to an account.
 - Compose is a single-host development/deployment arrangement, not a high-availability platform.
 
-## Maintainer information
+## Maintainer
 
-- **Developer:** TODO — add the name and contact details you want shown to the hiring team.
-- **Hosted demo:** TODO — add a public URL only if one is deployed and verified.
-- **Screenshots:** `screenshot.png` is present in `docs/`; confirm whether it represents the current UI before submission.
+[Vaibhav Uddhav Shelke](https://github.com/vaibhavshelke1213) · [Application screenshot](screenshot.png)

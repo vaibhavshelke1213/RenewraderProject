@@ -2,7 +2,7 @@
 
 RenewRadar is a MERN application for tracking subscriptions and recurring bills. Users can manage their own plans, see renewal dates and monthly-equivalent spending, and optionally receive email reminders when SMTP is configured.
 
-> **Assessment note:** Documentation describes the implementation currently in this repository. Local test/deployment outcomes are recorded in [Testing Report](docs/TESTING_REPORT.md); a public demonstration URL has not been supplied.
+[Local test results](docs/TESTING_REPORT.md) · [Code0 activities](docs/AI_DEVELOPMENT_EXPERIENCE.md) · [Screenshot](docs/screenshot.png)
 
 ## Problem statement
 
@@ -177,14 +177,13 @@ npm ci
 Copy-Item .env.example .env
 ```
 
-Set `JWT_SECRET` to a private value of at least 32 characters and set `MONGO_URI` to your MongoDB connection. Start the server in one terminal:
+Set `JWT_SECRET` to a private value of at least 32 characters and set `MONGO_URI` to your MongoDB connection. In the same server terminal, run:
 
 ```powershell
-cd server
 npm run dev
 ```
 
-In another terminal:
+In another terminal, starting from the project directory:
 
 ```powershell
 cd client
@@ -240,13 +239,13 @@ npm run lint
 npm run build
 ```
 
-Actual outcomes for this documentation change will be recorded in [Testing Report](docs/TESTING_REPORT.md). Do not treat older results or a workflow file as proof of a current passing run.
+See the [test report](docs/TESTING_REPORT.md) for local results and coverage.
 
 ## Screenshots and demonstration
 
 ![RenewRadar screenshot](docs/screenshot.png)
 
-The repository includes this screenshot; confirm it depicts the current build before using it in a submission. **Live demonstration:** TODO — no public deployment URL has been confirmed.
+To try the application locally, follow the setup steps above.
 
 ## Error handling and validation
 
@@ -275,12 +274,11 @@ The client displays API/network failures, uses abort/timeouts, and prevents dupl
 
 ## AI development experience
 
-The developer confirmed using the Code0 VS Code Extension and asked to include the Docker deployment, prior MERN hardening/review, and this documentation effort. Exact prompts, manual changes, and personal learning reflections that are not evidenced are explicitly marked TODO. GitHub Copilot usage is treated separately and is not inferred. See [AI Development Experience](docs/AI_DEVELOPMENT_EXPERIENCE.md).
+The Code0 VS Code extension assisted with renewal date calculations, request handling, account isolation, regression tests and server startup and shutdown. See [Code0 activities and verification](docs/AI_DEVELOPMENT_EXPERIENCE.md).
 
 ## Developer
 
-- **Name:** TODO — provide the name to display in the hiring assessment.
-- **Contact / profile:** TODO — add only details you want to share.
+[Vaibhav Uddhav Shelke](https://github.com/vaibhavshelke1213)
 
 ## Detailed documentation
 

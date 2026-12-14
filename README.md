@@ -2,7 +2,7 @@
 
 RenewRadar is a MERN application for tracking subscriptions and recurring bills. Users can manage their own plans, see renewal dates and monthly-equivalent spending, and optionally receive email reminders when SMTP is configured.
 
-> **Assessment note:** Documentation describes the implementation currently in this repository. Local test/deployment outcomes are recorded in [Testing Report](docs/TESTING_REPORT.md); a public demonstration URL has not been supplied.
+[Local test results](renewradar/renewradar/docs/TESTING_REPORT.md) · [Code0 activities](renewradar/renewradar/docs/AI_DEVELOPMENT_EXPERIENCE.md) · [Screenshot](renewradar/renewradar/docs/screenshot.png)
 
 ## Problem statement
 
@@ -63,7 +63,7 @@ flowchart LR
   Scheduler --> Mail[Nodemailer / SMTP]
 ```
 
-The browser calls same-origin `/api` routes. In Compose, Nginx proxies requests to the `server` service; the API talks to the `mongo` service over the private Compose network. See [Architecture](docs/ARCHITECTURE.md).
+The browser calls same-origin `/api` routes. In Compose, Nginx proxies requests to the `server` service; the API talks to the `mongo` service over the private Compose network. See [Architecture](renewradar/renewradar/docs/ARCHITECTURE.md).
 
 ## Project folder structure
 
@@ -121,7 +121,7 @@ renewradar/
     └── test/
 ```
 
-Generated dependencies, build artifacts, and local `.env` files are omitted. See [Project Overview](docs/PROJECT_OVERVIEW.md) for a fuller description.
+Generated dependencies, build artifacts, and local `.env` files are omitted. See [Project Overview](renewradar/renewradar/docs/PROJECT_OVERVIEW.md) for a fuller description.
 
 ## Frontend architecture
 
@@ -133,7 +133,7 @@ Generated dependencies, build artifacts, and local `.env` files are omitted. See
 
 ## Database design
 
-MongoDB stores `users` and `subscriptions`. A subscription has a required indexed `ownerId` reference to a user. User email is unique; `passwordHash` is excluded from normal reads. Subscriptions include name, amount, cycle, next renewal, reminder schedule, and timestamps. See [Database Design](docs/DATABASE_DESIGN.md) for fields, constraints, indexes, legacy records, and reminder behavior.
+MongoDB stores `users` and `subscriptions`. A subscription has a required indexed `ownerId` reference to a user. User email is unique; `passwordHash` is excluded from normal reads. Subscriptions include name, amount, cycle, next renewal, reminder schedule, and timestamps. See [Database Design](renewradar/renewradar/docs/DATABASE_DESIGN.md) for fields, constraints, indexes, legacy records, and reminder behavior.
 
 ## REST API
 
@@ -150,7 +150,7 @@ Protected subscription routes require `Authorization: Bearer <JWT>`.
 | PUT | `/api/subscriptions/:id` | Partially update an owned subscription |
 | DELETE | `/api/subscriptions/:id` | Delete an owned subscription; returns 204 |
 
-See [API Documentation](docs/API_DOCUMENTATION.md) for request/response examples and status codes.
+See [API Documentation](renewradar/renewradar/docs/API_DOCUMENTATION.md) for request/response examples and status codes.
 
 ## Application workflow
 
@@ -177,14 +177,13 @@ npm ci
 Copy-Item .env.example .env
 ```
 
-Set `JWT_SECRET` to a private value of at least 32 characters and set `MONGO_URI` to your MongoDB connection. Start the server in one terminal:
+Set `JWT_SECRET` to a private value of at least 32 characters and set `MONGO_URI` to your MongoDB connection. In the same server terminal, run:
 
 ```powershell
-cd server
 npm run dev
 ```
 
-In another terminal:
+In another terminal, starting from the project directory:
 
 ```powershell
 cd client
@@ -193,7 +192,7 @@ Copy-Item .env.example .env
 npm run dev
 ```
 
-Open `http://localhost:5173`. Vite proxies `/api` to `http://localhost:5000`. Full instructions and troubleshooting are in [Installation Guide](docs/INSTALLATION_GUIDE.md).
+Open `http://localhost:5173`. Vite proxies `/api` to `http://localhost:5000`. Full instructions and troubleshooting are in [Installation Guide](renewradar/renewradar/docs/INSTALLATION_GUIDE.md).
 
 ## Environment variables
 
@@ -223,7 +222,7 @@ docker compose up --build -d
 docker compose ps
 ```
 
-Open `http://localhost:8080` by default. Compose runs MongoDB, API, and Nginx client, and stores database files in the `mongo-data` volume. `docker compose down` keeps the volume; `docker compose down -v` deletes it. Only the client port is exposed by default. See [Docker Deployment](docs/DOCKER_DEPLOYMENT.md).
+Open `http://localhost:8080` by default. Compose runs MongoDB, API, and Nginx client, and stores database files in the `mongo-data` volume. `docker compose down` keeps the volume; `docker compose down -v` deletes it. Only the client port is exposed by default. See [Docker Deployment](renewradar/renewradar/docs/DOCKER_DEPLOYMENT.md).
 
 ## Automated testing
 
@@ -240,13 +239,13 @@ npm run lint
 npm run build
 ```
 
-Actual outcomes for this documentation change will be recorded in [Testing Report](docs/TESTING_REPORT.md). Do not treat older results or a workflow file as proof of a current passing run.
+See the [test report](renewradar/renewradar/docs/TESTING_REPORT.md) for local results and coverage.
 
 ## Screenshots and demonstration
 
-![RenewRadar screenshot](docs/screenshot.png)
+![RenewRadar screenshot](renewradar/renewradar/docs/screenshot.png)
 
-The repository includes this screenshot; confirm it depicts the current build before using it in a submission. **Live demonstration:** TODO — no public deployment URL has been confirmed.
+To try the application locally, follow the setup steps above.
 
 ## Error handling and validation
 
@@ -275,23 +274,22 @@ The client displays API/network failures, uses abort/timeouts, and prevents dupl
 
 ## AI development experience
 
-The developer confirmed using the Code0 VS Code Extension and asked to include the Docker deployment, prior MERN hardening/review, and this documentation effort. Exact prompts, manual changes, and personal learning reflections that are not evidenced are explicitly marked TODO. GitHub Copilot usage is treated separately and is not inferred. See [AI Development Experience](docs/AI_DEVELOPMENT_EXPERIENCE.md).
+The Code0 VS Code extension assisted with renewal date calculations, request handling, account isolation, regression tests and server startup and shutdown. See [Code0 activities and verification](renewradar/renewradar/docs/AI_DEVELOPMENT_EXPERIENCE.md).
 
 ## Developer
 
-- **Name:** TODO — provide the name to display in the hiring assessment.
-- **Contact / profile:** TODO — add only details you want to share.
+[Vaibhav Uddhav Shelke](https://github.com/vaibhavshelke1213)
 
 ## Detailed documentation
 
-- [Project Overview](docs/PROJECT_OVERVIEW.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [API Documentation](docs/API_DOCUMENTATION.md)
-- [Database Design](docs/DATABASE_DESIGN.md)
-- [Installation Guide](docs/INSTALLATION_GUIDE.md)
-- [Docker Deployment](docs/DOCKER_DEPLOYMENT.md)
-- [Testing Report](docs/TESTING_REPORT.md)
-- [AI Development Experience](docs/AI_DEVELOPMENT_EXPERIENCE.md)
-- [Interview Questions and Answers](docs/INTERVIEW_QUESTIONS.md)
-- [Existing issue-resolution report](docs/issue-resolution-report.md)
-- [Historical test report](docs/testing-report.md)
+- [Project Overview](renewradar/renewradar/docs/PROJECT_OVERVIEW.md)
+- [Architecture](renewradar/renewradar/docs/ARCHITECTURE.md)
+- [API Documentation](renewradar/renewradar/docs/API_DOCUMENTATION.md)
+- [Database Design](renewradar/renewradar/docs/DATABASE_DESIGN.md)
+- [Installation Guide](renewradar/renewradar/docs/INSTALLATION_GUIDE.md)
+- [Docker Deployment](renewradar/renewradar/docs/DOCKER_DEPLOYMENT.md)
+- [Testing Report](renewradar/renewradar/docs/TESTING_REPORT.md)
+- [AI Development Experience](renewradar/renewradar/docs/AI_DEVELOPMENT_EXPERIENCE.md)
+- [Interview Questions and Answers](renewradar/renewradar/docs/INTERVIEW_QUESTIONS.md)
+- [Existing issue-resolution report](renewradar/renewradar/docs/issue-resolution-report.md)
+- [Historical test report](renewradar/renewradar/docs/testing-report.md)

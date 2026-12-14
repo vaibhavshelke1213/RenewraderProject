@@ -4,7 +4,11 @@
 
 This report records commands approved for and actually run during the current documentation task. Test results are local results; they do not prove a remote GitHub Actions run. Tests do not use production accounts or a production database.
 
-## Current verification results
+## Submission review on 14 December 2026
+
+On Linux with Node.js 24, all 17 frontend tests passed. The client build, both lint checks and both formatting checks passed after formatting two server files. All four tests in `test/env.test.js` and `test/gracefulShutdown.test.js` passed. The temporary MongoDB process failed to start in the review environment, so this review could not reproduce the full backend result below. The last published CI run for `b18811a` failed. A new remote run is needed to verify the changes.
+
+## Earlier local verification results
 
 | Check | Command | Result |
 | --- | --- | --- |
@@ -66,4 +70,4 @@ The repository `.gitignore` patterns exclude `.env` files, PEM and key files, cr
 - The Compose config check passed, but live container status was unavailable because Docker Desktop's Linux engine pipe could not be opened.
 - Rotate the JWT secret because resolved Compose output printed its value.
 - Independently verify the UI in a browser and confirm the screenshot depicts the final version.
-- No remote GitHub Actions run was checked.
+- The earlier local run did not check GitHub Actions.

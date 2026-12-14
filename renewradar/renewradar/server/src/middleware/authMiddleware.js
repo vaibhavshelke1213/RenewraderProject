@@ -11,7 +11,8 @@ export function requireAuth(req, res, next) {
   if (!match) return authenticationError(res, 'Authentication is required');
 
   const secret = process.env.JWT_SECRET;
-  if (!secret || secret.length < 32) return res.status(500).json({ error: 'Authentication is not configured' });
+  if (!secret || secret.length < 32)
+    return res.status(500).json({ error: 'Authentication is not configured' });
 
   try {
     const payload = jwt.verify(match[1], secret, {
