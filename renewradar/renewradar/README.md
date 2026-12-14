@@ -163,7 +163,7 @@ See [API Documentation](docs/API_DOCUMENTATION.md) for request/response examples
 
 ## Prerequisites
 
-- Node.js 20 or newer (Node 22 is used in Docker).
+- Node.js 24 recommended for development and tests (Node 22 is used in Docker).
 - npm.
 - MongoDB for local non-Docker development, or Docker Engine/Compose for containerized setup.
 
