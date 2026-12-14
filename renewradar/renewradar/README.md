@@ -1,223 +1,297 @@
 # RenewRadar
 
-RenewRadar is a small MERN application for tracking recurring subscriptions, monthly spending, and upcoming renewal dates.
+RenewRadar is a MERN application for tracking subscriptions and recurring bills. Users can manage their own plans, see renewal dates and monthly-equivalent spending, and optionally receive email reminders when SMTP is configured.
+
+> **Assessment note:** Documentation describes the implementation currently in this repository. Local test/deployment outcomes are recorded in [Testing Report](docs/TESTING_REPORT.md); a public demonstration URL has not been supplied.
+
+## Problem statement
+
+Renewal dates and recurring charges are easy to lose track of across services. RenewRadar brings that information together and shows a consistent monthly spending estimate.
+
+## Proposed solution
+
+A React dashboard communicates with an authenticated Express API. MongoDB stores user accounts and owner-scoped subscriptions. Docker Compose can run the web client, API, and database together on one host.
+
+## Project objectives
+
+- Organize subscriptions by authenticated user.
+- Support monthly and yearly billing intervals.
+- Show upcoming/overdue renewal information and monthly-equivalent totals.
+- Validate API input and protect account-specific data.
+- Offer optional SMTP renewal reminders.
+- Provide reproducible local development and Docker Compose workflows.
 
 ## Features
 
-- Register and sign in with a JWT access token.
-- Store passwords as bcrypt hashes; password hashes are never returned by the API.
-- Create, list, update, and delete monthly or yearly subscriptions.
-- Keep subscription queries isolated to the authenticated owner.
-- Sort subscriptions by renewal date and calculate a normalized monthly total.
-- Highlight subscriptions that are overdue or due within seven days.
-- Validate input on both the client and server.
-- Cancel stale frontend requests and prevent duplicate mutations.
-- Limit authentication attempts with an API rate limiter.
-- Run backend API tests against MongoMemoryServer and frontend tests with Vitest and Testing Library.
+- Registration, login, and sign-out.
+- Password hashing and one-hour JWT bearer authentication.
+- Create, list, update, and delete owned subscriptions.
+- Sort by renewal date ascending or descending.
+- Calculate monthly-equivalent cost (yearly amount divided by twelve).
+- Calendar-date handling and renewal status display.
+- Optional scheduled SMTP reminders.
+- Request validation, 10 KB JSON body limit, login/register rate limiting, health endpoint.
+- Frontend and backend automated tests.
 
-## Technology stack
+## Technologies and purpose
 
-- Frontend: React 19, Vite, JavaScript ES modules, Vitest, React Testing Library
-- Backend: Node.js, Express 5, Mongoose, JWT, bcryptjs, Supertest
-- Database: MongoDB local instance or MongoDB Atlas
-- Quality: ESLint, Prettier, GitHub Actions CI
+| Technology | Purpose |
+| --- | --- |
+| React 19 | Component-based frontend |
+| Vite | Frontend development server and production bundler |
+| Node.js 22 (container runtime) | JavaScript runtime |
+| Express 5 | REST API and middleware |
+| MongoDB 8 / Mongoose | Document persistence, models, validation, and queries |
+| bcryptjs / jsonwebtoken | Password hashing and signed access tokens |
+| Nodemailer / node-cron | Optional SMTP delivery and reminder scheduling |
+| Nginx | Serves the built client and proxies `/api` requests |
+| Docker Compose | Runs client, API, and MongoDB on one host |
+| Vitest / Testing Library | Frontend testing |
+| `node:test` / Supertest / MongoMemoryServer | Backend and HTTP API tests |
+| ESLint / Prettier | Lint and formatting checks |
 
-## Architecture
+## Application architecture
 
-```text
-React UI
-  -> frontend API client (fetch, timeout, AbortController)
-  -> Express routes and authentication middleware
-  -> controllers and validation/mapping utilities
-  -> Mongoose models
-  -> MongoDB
+```mermaid
+flowchart LR
+  Browser[Browser: React app] --> Nginx[Nginx client container]
+  Nginx -->|/api proxy| API[Express API]
+  API --> Auth[JWT auth and validation]
+  Auth --> Data[Mongoose models and services]
+  Data --> Mongo[(MongoDB)]
+  API --> Scheduler[Optional reminder scheduler]
+  Scheduler --> Mail[Nodemailer / SMTP]
 ```
 
-The backend keeps environment parsing, database connection, HTTP startup, graceful shutdown, authentication, validation, and subscription persistence in separate modules. The authenticated user id comes from the verified JWT; clients cannot choose an owner id.
+The browser calls same-origin `/api` routes. In Compose, Nginx proxies requests to the `server` service; the API talks to the `mongo` service over the private Compose network. See [Architecture](docs/ARCHITECTURE.md).
 
-## Project structure
+## Project folder structure
 
 ```text
 renewradar/
+├── .env.docker.example
+├── .gitignore
+├── compose.yaml
+├── README.md
 ├── client/
-│   ├── src/components/       reusable UI pieces
-│   ├── src/context/          authentication context
-│   ├── src/hooks/            subscription state and request lifecycle
-│   ├── src/pages/            authentication page
-│   ├── src/utils/            date, currency, and subscription helpers
-│   └── src/api.js            timeout and cancellation-aware API client
-├── server/
-│   ├── src/config/           runtime and database configuration
-│   ├── src/controllers/      authentication HTTP handlers
-│   ├── src/middleware/       JWT protection
-│   ├── src/models/           User model
-│   ├── src/routes/           authentication routes
-│   ├── src/services/         authentication service
-│   ├── src/utils/            mapping, validation, logging, shutdown
-│   ├── src/model.js          subscription schema
-│   └── test/                 API, configuration, and shutdown tests
-└── docs/                     screenshot and project reports
+│   ├── .dockerignore
+│   ├── .env.example
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   ├── index.html
+│   ├── package.json / package-lock.json
+│   ├── vite.config.js
+│   └── src/
+│       ├── App.jsx / App.test.jsx
+│       ├── AuthenticatedApp.jsx
+│       ├── api.js / main.jsx / styles.css
+│       ├── components/
+│       ├── context/
+│       ├── hooks/
+│       ├── pages/
+│       └── utils/
+├── docs/
+│   ├── PROJECT_OVERVIEW.md
+│   ├── ARCHITECTURE.md
+│   ├── API_DOCUMENTATION.md
+│   ├── DATABASE_DESIGN.md
+│   ├── INSTALLATION_GUIDE.md
+│   ├── DOCKER_DEPLOYMENT.md
+│   ├── TESTING_REPORT.md
+│   ├── AI_DEVELOPMENT_EXPERIENCE.md
+│   ├── INTERVIEW_QUESTIONS.md
+│   ├── issue-resolution-report.md
+│   ├── testing-report.md
+│   └── screenshot.png
+└── server/
+    ├── .dockerignore
+    ├── .env.example
+    ├── Dockerfile
+    ├── package.json / package-lock.json
+    ├── src/
+    │   ├── app.js / server.js / model.js
+    │   ├── config/
+    │   ├── controllers/
+    │   ├── middleware/
+    │   ├── models/
+    │   ├── routes/
+    │   ├── services/
+    │   ├── utils/
+    │   └── validators/
+    └── test/
 ```
 
-## API
+Generated dependencies, build artifacts, and local `.env` files are omitted. See [Project Overview](docs/PROJECT_OVERVIEW.md) for a fuller description.
 
-Authentication routes are rate-limited:
+## Frontend architecture
+
+`main.jsx` mounts the auth provider and app. `AuthenticatedApp` routes between authentication and the private dashboard. `App.jsx` composes dashboard components; `useSubscriptions` manages list state and CRUD; `api.js` handles HTTP, bearer tokens, cancellation, timeout, and response errors. Reusable UI is in `components/`, auth state in `context/`, and date/currency/subscription calculations in `utils/`.
+
+## Backend architecture
+
+`server.js` validates configuration, connects to MongoDB, performs reminder backfill, starts Express, and conditionally runs the reminder scheduler. `app.js` configures middleware and routes, protects subscription endpoints, and handles errors. Authentication concerns are separated into `routes/`, `controllers/`, `services/`, `middleware/`, and `validators/`; subscription model and validation helpers define persistence and accepted input. Subscription routes currently live in `app.js`.
+
+## Database design
+
+MongoDB stores `users` and `subscriptions`. A subscription has a required indexed `ownerId` reference to a user. User email is unique; `passwordHash` is excluded from normal reads. Subscriptions include name, amount, cycle, next renewal, reminder schedule, and timestamps. See [Database Design](docs/DATABASE_DESIGN.md) for fields, constraints, indexes, legacy records, and reminder behavior.
+
+## REST API
+
+Protected subscription routes require `Authorization: Bearer <JWT>`.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| POST | `/api/auth/register` | Create an account |
-| POST | `/api/auth/login` | Return a JWT and user summary |
-| GET | `/api/auth/me` | Return the authenticated user |
-
-Protected subscription routes require `Authorization: Bearer <token>`:
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | `/api/subscriptions?sort=asc` | List owned subscriptions and monthly total |
+| GET | `/api/health` | Health probe |
+| POST | `/api/auth/register` | Register; returns public user and token |
+| POST | `/api/auth/login` | Authenticate; returns public user and token |
+| GET | `/api/auth/me` | Return authenticated user's public profile |
+| GET | `/api/subscriptions?sort=asc\|desc` | List owned records and monthly total |
 | POST | `/api/subscriptions` | Create an owned subscription |
-| PUT | `/api/subscriptions/:id` | Update an owned subscription |
-| DELETE | `/api/subscriptions/:id` | Delete an owned subscription |
+| PUT | `/api/subscriptions/:id` | Partially update an owned subscription |
+| DELETE | `/api/subscriptions/:id` | Delete an owned subscription; returns 204 |
 
-The monthly total is calculated as `monthly amount + yearly amount / 12`, rounded to two decimal places for presentation. Amounts are currently treated as INR by the UI and are not converted between currencies.
+See [API Documentation](docs/API_DOCUMENTATION.md) for request/response examples and status codes.
 
-Renewal dates use `YYYY-MM-DD` as calendar dates in the client. Date parsing and day arithmetic use UTC calendar boundaries rather than locale-formatted strings or local elapsed-time hours, so month, year, timezone, and daylight-saving transitions do not shift the displayed renewal day. MongoDB continues to store a Date value at UTC midnight for compatibility; API ISO timestamps are reduced to their UTC date for date-only UI operations.
+## Application workflow
+
+1. A user registers or signs in; the UI retains the returned JWT in memory.
+2. The browser sends the JWT with subscription requests through `/api`.
+3. Express validates the token; the server uses its subject as the subscription owner.
+4. Mongoose reads or mutates only records belonging to that owner.
+5. The frontend displays renewal information and recalculates monthly-equivalent spending.
+6. If SMTP credentials are configured, the API's scheduled task sends due renewal reminders.
 
 ## Prerequisites
 
-- Node.js 20 or newer
-- npm
-- MongoDB local server or a MongoDB Atlas URI
+- Node.js 20 or newer (Node 22 is used in Docker).
+- npm.
+- MongoDB for local non-Docker development, or Docker Engine/Compose for containerized setup.
 
-## Configuration
+## Installation and local run
 
-Copy the example files and edit the local values. Do not commit the resulting `.env` files.
-
-```powershell
-Copy-Item server/.env.example server/.env
-Copy-Item client/.env.example client/.env
-```
-
-`server/.env`:
-
-```env
-MONGO_URI=mongodb://127.0.0.1:27017/renewradar
-PORT=5000
-NODE_ENV=development
-FRONTEND_ORIGIN=http://localhost:5173
-JWT_SECRET=replace-this-with-a-random-secret-at-least-32-characters
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=465
-SMTP_SECURE=true
-SMTP_USER=
-SMTP_APP_PASSWORD=
-SMTP_FROM=
-```
-
-To enable email, turn on 2-Step Verification for the Gmail sender account, create a Google App Password, and set `SMTP_USER` and `SMTP_APP_PASSWORD` (not your regular Gmail password). Each subscription has its own exact reminder date and time, set to the minute in Asia/Kolkata time. New subscriptions default to two days before renewal at 9:00 AM; editing the renewal date updates that default unless you customize its reminder schedule. Existing subscriptions are safely backfilled to the default schedule on server startup; past or previously sent reminders are not resent. The scheduler checks every minute and records successful sends to prevent duplicates. SMTP settings are optional: without both credentials, the API starts normally but email reminders are disabled and a warning is logged.
-
-`client/.env`:
-
-```env
-VITE_API_BASE_URL=/api
-VITE_API_TIMEOUT_MS=10000
-```
-
-## Run locally
-
-From the `renewradar` project directory, install dependencies once:
+From the project directory (`renewradar/renewradar`):
 
 ```powershell
 cd server
-npm install
-cd ../client
-npm install
+npm ci
+Copy-Item .env.example .env
 ```
 
-Start the backend in one terminal:
+Set `JWT_SECRET` to a private value of at least 32 characters and set `MONGO_URI` to your MongoDB connection. Start the server in one terminal:
 
 ```powershell
 cd server
 npm run dev
 ```
 
-Start the frontend in a second terminal:
+In another terminal:
 
 ```powershell
 cd client
+npm ci
+Copy-Item .env.example .env
 npm run dev
 ```
 
-Open `http://localhost:5173`. If PowerShell blocks `npm.ps1`, use `npm.cmd` with the same command.
+Open `http://localhost:5173`. Vite proxies `/api` to `http://localhost:5000`. Full instructions and troubleshooting are in [Installation Guide](docs/INSTALLATION_GUIDE.md).
 
-## Run with Docker Compose
+## Environment variables
 
-Install Docker Desktop (or another Docker Engine with Compose), then from the project directory:
+| Variable | Component | Purpose |
+| --- | --- | --- |
+| `MONGO_URI` | Server | MongoDB connection URI |
+| `PORT` | Server | Express listen port; defaults to 5000 |
+| `NODE_ENV` | Server | `development`, `test`, or `production` |
+| `FRONTEND_ORIGIN` | Server | Exact allowed browser origin |
+| `JWT_SECRET` | Server | Private signing/verification secret, minimum 32 characters |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` | Server | Optional SMTP transport |
+| `SMTP_USER`, `SMTP_APP_PASSWORD` | Server | Both required to enable SMTP reminders |
+| `SMTP_FROM` | Server | Optional sender identity; defaults to SMTP user |
+| `VITE_API_BASE_URL` | Client | API base path; defaults to `/api` |
+| `VITE_API_TIMEOUT_MS` | Client | Request timeout in milliseconds; defaults to 10000 |
+| `APP_PORT` | Compose | Host port for client; defaults to 8080 |
+
+Use the committed example files as templates. Never publish real `.env` files or secret values.
+
+## Docker and Docker Compose
 
 ```powershell
 Copy-Item .env.docker.example .env
-```
-
-Edit `.env` and replace `JWT_SECRET` with a unique random value of at least 32 characters. To enable reminders, set both `SMTP_USER` and `SMTP_APP_PASSWORD` to a Gmail sender account and its Google App Password. For a hosted domain, set `FRONTEND_ORIGIN` to the exact browser origin, including `https://`, and set `APP_PORT` to the host port you want to use. Keep `.env` private and never commit it.
-
-```powershell
+# Edit .env: replace JWT_SECRET with a unique random value of at least 32 characters.
+docker compose config
 docker compose up --build -d
 docker compose ps
 ```
 
-Open `http://localhost:8080` (or your configured host and port). The client container serves the built app and proxies `/api` requests to the API container. MongoDB data persists in the `mongo-data` Docker volume across restarts. To stop the app, run `docker compose down`; `docker compose down -v` also permanently removes the database volume.
+Open `http://localhost:8080` by default. Compose runs MongoDB, API, and Nginx client, and stores database files in the `mongo-data` volume. `docker compose down` keeps the volume; `docker compose down -v` deletes it. Only the client port is exposed by default. See [Docker Deployment](docs/DOCKER_DEPLOYMENT.md).
 
-For an internet-facing deployment, use HTTPS through a trusted reverse proxy and store `.env` secrets securely. Do not expose the MongoDB or API containers directly to the internet.
+## Automated testing
 
-## Testing and quality checks
-
-Run these commands from the corresponding directory:
+Run the package scripts:
 
 ```powershell
 cd server
 npm test
 npm run lint
-npm run format:check
 
 cd ../client
 npm test
 npm run lint
-npm run format:check
 npm run build
 ```
 
-Test results are recorded only after an actual run in `docs/testing-report.md`. The current repository also contains a `docs/screenshot.png`; no hosted demonstration link is claimed.
+Actual outcomes for this documentation change will be recorded in [Testing Report](docs/TESTING_REPORT.md). Do not treat older results or a workflow file as proof of a current passing run.
 
-## Security notes
+## Screenshots and demonstration
 
-- JWTs use HS256 with a configured secret, fixed issuer/audience, one-hour expiry, and are required for subscription routes.
-- The access token is kept in application memory rather than persistent browser storage. Signing out clears the local token; already-issued tokens remain valid until expiry.
-- Passwords are hashed with bcryptjs.
-- Subscription queries use the authenticated owner id.
-- Unknown fields and protected ownership fields are rejected by mapping/validation utilities.
-- Request bodies are limited to 10 KB.
-- CORS accepts the configured frontend origin.
-- Authentication attempts are rate-limited.
-- Express does not trust forwarded proxy headers by default. Configure a narrowly scoped trusted proxy only when deploying behind a known proxy; otherwise clients behind that proxy share its rate-limit address.
-- Environment files, credentials, keys, build output, logs, and dependencies are ignored by Git.
-- Existing records without an owner are not automatically migrated or made public; migration requires a separate decision.
+![RenewRadar screenshot](docs/screenshot.png)
 
-## Known limitations
+The repository includes this screenshot; confirm it depicts the current build before using it in a submission. **Live demonstration:** TODO — no public deployment URL has been confirmed.
 
-- Email reminders use Gmail SMTP; they require a configured sender account and an internet connection.
-- Currency is currently INR-only.
-- Renewal dates remain stored dates; the application does not automatically roll a renewal forward after it passes.
-- The Compose setup supports a single Docker host; it does not provide high availability, automated backups, or TLS termination.
-- GitHub Actions CI is configured at the repository root; the workflow has not yet been observed running on GitHub.
-- Legacy ownerless records remain inaccessible until an explicit migration is approved.
-- The current testing report records existing formatting mismatches; run the format checks again after resolving them.
+## Error handling and validation
 
-## Documentation
+The client displays API/network failures, uses abort/timeouts, and prevents duplicate mutations. The API allowlists accepted input fields, validates email/password, amount/cycle/date, rejects ownership fields, limits JSON bodies to 10 KB, and maps known validation/database errors to client-safe responses. Unexpected server errors are logged and return a generic message.
 
-- `docs/code0-experience.md` records actual CodeZero activities as they happen.
-- `docs/testing-report.md` records executed test commands and results.
-- `docs/issue-resolution-report.md` records evidence-backed issue status.
-- `docs/screenshot.png` is the available local application screenshot.
+## Security considerations
+
+- Passwords are bcrypt-hashed; password hashes are not included in public user responses.
+- HS256 JWTs require a configured secret, fixed issuer/audience, and expire after one hour.
+- Subscription queries are filtered by the authenticated owner; clients cannot choose ownership.
+- Registration/login are rate limited, and CORS is restricted to `FRONTEND_ORIGIN`.
+- `.env`, keys, credential/secret files, dependencies, and build output are ignored by Git; confirm tracked-file status before submission.
+- `docker compose config` prints resolved values, including secrets; do not share its output without redaction.
+- Docker Compose does not publish MongoDB or API ports to the host.
+- Browser token state is memory-only. Production TLS, secret management, backups, and high availability need separate infrastructure.
+
+## Known limitations and future enhancements
+
+- INR-only totals; no multi-currency conversion.
+- Renewal dates do not automatically advance after a billing cycle.
+- No password reset or email-verification flow.
+- Email reminders require user-configured SMTP; without it reminders are disabled.
+- Ownerless legacy records remain hidden pending an explicit migration decision.
+- Compose is single-host and has no built-in TLS, backup automation, or high availability.
+- Potential enhancements: password recovery, token/session persistence strategy, configurable currencies, recurring renewal advancement, reminder delivery monitoring, backup automation, and a production deployment pipeline.
+
+## AI development experience
+
+The developer confirmed using the Code0 VS Code Extension and asked to include the Docker deployment, prior MERN hardening/review, and this documentation effort. Exact prompts, manual changes, and personal learning reflections that are not evidenced are explicitly marked TODO. GitHub Copilot usage is treated separately and is not inferred. See [AI Development Experience](docs/AI_DEVELOPMENT_EXPERIENCE.md).
 
 ## Developer
 
-RenewRadar was developed as a CodeZero-assisted MERN project. Development activities and independent verification are documented separately; no activity is marked as independently verified until it is actually checked.
+- **Name:** TODO — provide the name to display in the hiring assessment.
+- **Contact / profile:** TODO — add only details you want to share.
+
+## Detailed documentation
+
+- [Project Overview](docs/PROJECT_OVERVIEW.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [API Documentation](docs/API_DOCUMENTATION.md)
+- [Database Design](docs/DATABASE_DESIGN.md)
+- [Installation Guide](docs/INSTALLATION_GUIDE.md)
+- [Docker Deployment](docs/DOCKER_DEPLOYMENT.md)
+- [Testing Report](docs/TESTING_REPORT.md)
+- [AI Development Experience](docs/AI_DEVELOPMENT_EXPERIENCE.md)
+- [Interview Questions and Answers](docs/INTERVIEW_QUESTIONS.md)
+- [Existing issue-resolution report](docs/issue-resolution-report.md)
+- [Historical test report](docs/testing-report.md)
